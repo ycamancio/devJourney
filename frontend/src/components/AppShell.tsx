@@ -132,7 +132,7 @@ function AfterUpdate() {
   if (!me) return null
   return (
     <NexuiLanguage language={i18n.language}>
-      <WhatsNewAfterUpdate app="nexdiary" logo="/logo.svg?v=2" fetcher={tabFetch} language={i18n.language} onSeen={() => void refresh()} />
+      <WhatsNewAfterUpdate app="nexdiary" logo="/logo.svg?v=3" fetcher={tabFetch} language={i18n.language} onSeen={() => void refresh()} />
     </NexuiLanguage>
   )
 }

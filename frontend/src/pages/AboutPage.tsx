@@ -37,7 +37,7 @@ const FONTS = ['Fraunces', 'Lora', 'Nunito']
 export function AboutArea() {
   const { t, i18n } = useTranslation()
   const { me } = useAuth()
-  const news = useAboutWhatsNew({ app: 'nexdiary', logo: '/logo.svg?v=2', fetcher: tabFetch, language: i18n.language })
+  const news = useAboutWhatsNew({ app: 'nexdiary', logo: '/logo.svg?v=3', fetcher: tabFetch, language: i18n.language })
   const texts = useUpdatesTexts(i18n.language)
   const { about, updates, showUpdates, onDaily, onCheck, checking, problem } = useUpdates({
     fetcher: tabFetch,
@@ -53,7 +53,7 @@ export function AboutArea() {
     <>
       <AboutPage
         app="nexdiary"
-        logo="/logo.svg?v=2"
+        logo="/logo.svg?v=3"
         tagline={t('about.subtitle')}
         version={about.version}
         licence={{ name: about.license, href: 'https://www.gnu.org/licenses/agpl-3.0.html' }}

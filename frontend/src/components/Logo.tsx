@@ -1,38 +1,49 @@
-// nexdiary mark: a quill drawing a line of ink, the ink and the dot as the accent. The source of every version is
-// nexapps/icons-vergleich/neu.py; the same shape is in public/logo.svg (favicon) and scripts/app-icons.mjs (home
-// screen and notifications). The colours come from index.css (--nd-logo-…) and follow the theme: a white tile in
-// light mode, a dark one in dark mode. The wordmark's second half follows the theme's accent.
-import { useId } from 'react'
+// devJourney mark: five loaves and two fishes, dark ink on a cream tile. The same shapes are in public/logo.svg
+// (favicon) and scripts/app_icons.py (home screen and notifications). The colours are fixed: the cream tile reads on
+// both the light and the dark theme. The wordmark's second half follows the theme's accent.
+const INK = '#3B2A1A'
+const CREAM = '#F5EAD9'
+// x, y, width, height of each loaf; the three scores sit across its middle.
+const LOAVES = [
+  [73, 64, 134, 52],
+  [69, 141, 142, 58],
+  [66, 220, 148, 60],
+  [69, 301, 142, 58],
+  [73, 384, 134, 52],
+] as const
+
+function Fish() {
+  return (
+    <>
+      <polygon points="307,156 274,146 294,170 274,194 307,184" fill={INK} />
+      <path d="M307,170 Q342,142 397,154 Q417,164 417,170 Q417,176 397,186 Q342,198 307,170 Z" fill={INK} />
+      <polygon points="357,152 372,132 387,156" fill={INK} />
+      <path d="M390,156 Q396,170 390,184" stroke={CREAM} strokeWidth="4" fill="none" />
+      <circle cx="400" cy="166" r="5" fill={CREAM} />
+      <path d="M415,172 Q420,174 415,178" stroke={CREAM} strokeWidth="3" fill="none" />
+    </>
+  )
+}
 
 export function LogoMark({ size = 36, className = '' }: { size?: number; className?: string }) {
-  // One id per mark: a gradient whose first copy sits in a hidden part of the page draws nothing for the others.
-  const id = `nd-mark-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const line = `url(#${id})`
-  const ground = { fill: 'var(--nd-logo-ground)' }
-  const ink = 'var(--nd-logo-ink)'
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="10" y1="10" x2="54" y2="54">
-          <stop offset="0" style={{ stopColor: 'var(--nd-logo-gradient-1)' }} />
-          <stop offset=".5" style={{ stopColor: 'var(--nd-logo-gradient-2)' }} />
-          <stop offset="1" style={{ stopColor: 'var(--nd-logo-gradient-3)' }} />
-        </linearGradient>
-      </defs>
-      <rect x="2" y="2" width="60" height="60" rx="16" style={ground} />
-      <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.3" fill="none" strokeWidth="1.5" style={{ stroke: 'var(--nd-logo-rim)' }} />
-      {/* the quill and its shaft */}
-      <path
-        d="M48 12c-12.5 1.5-21.5 9.5-25 22l-.5 7c6.2-1.5 12.4-5.6 16.5-11.3-2.9-.2-5.6 0-7.8.8 5.2-3.3 9.3-7.8 12.4-12.8 1.8-2.4 3.5-4.2 4.4-5.7z"
-        stroke={line}
-        strokeWidth="3.8"
-        strokeLinejoin="round"
-        style={ground}
-      />
-      <path d="M21.5 43.5 37 27" stroke={line} strokeWidth="3.2" strokeLinecap="round" />
-      {/* the line of ink and the drop at the nib */}
-      <path d="M12.5 52.5c6-2 10 2 16 0s9-3 15-1" fill="none" strokeWidth="3.6" strokeLinecap="round" style={{ stroke: ink }} />
-      <circle cx="19.5" cy="46.5" r="3.8" strokeWidth="1.8" style={{ fill: ink, stroke: 'var(--nd-logo-ground)' }} />
+    <svg width={size} height={size} viewBox="0 0 512 512" className={className} aria-hidden="true">
+      <rect width="512" height="512" rx="128" fill={CREAM} />
+      {LOAVES.map(([x, y, w, h]) => {
+        const middle = y + h / 2
+        return (
+          <g key={y}>
+            <rect x={x} y={y} width={w} height={h} rx={h / 2} fill={INK} />
+            {[102, 132, 162].map((left) => (
+              <line key={left} x1={left} y1={middle - 10} x2={left + 16} y2={middle + 10} stroke={CREAM} strokeWidth="5" strokeLinecap="round" />
+            ))}
+          </g>
+        )
+      })}
+      <Fish />
+      <g transform="translate(0 180)">
+        <Fish />
+      </g>
     </svg>
   )
 }
