@@ -8,7 +8,8 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  # Lowercase: ghcr.io refuses capitals, and the repository is ycamancio/devJourney.
+  IMAGE_NAME: ycamancio/devjourney
 
 # One release at a time, and never cancelled: a half-published image is worse than a few minutes of waiting.
 # Read-only unless a job asks for more (only the image job of release.yml writes packages).

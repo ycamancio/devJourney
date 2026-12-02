@@ -108,7 +108,7 @@ More, in light and dark and on the phone, are in [docs/screenshots](docs/screens
 ```yaml
 services:
   nexdiary:
-    image: ghcr.io/derkezorm/nexdiary:latest
+    image: ghcr.io/ycamancio/devjourney:latest
     container_name: nexdiary
     restart: unless-stopped
     ports:
