@@ -1,11 +1,11 @@
 // Vorlage nexupdates 0.1.3
 // @vitest-environment jsdom
 /**
- * The card "Aktualisierungen" of the kit's about page with the module's state in the app: an operator sees the newer
+ * The card "Updates" of the kit's about page with the module's state in the app: an operator sees the newer
  * version with its link, the current one, "not yet", "off", "no release yet" (U20), a failure, and switches and asks;
  * a member sees neither the card nor any state and the page asks only for its version (U15), nor does a page the server
- * answers with `hidden` (U21); no row "Projektseite"
- * while the app gives none (U18); the setup's box "Nach neuen Versionen sehen" is ticked by default (U1); the sentence
+ * answers with `hidden` (U21); no row "Project page"
+ * while the app gives none (U18); the setup's box "Look for new versions" is ticked by default (U1); the sentence
  * on what goes out names the address and the app's other calls. Copied once by bauplaene/updates/tools/sync.py to
  * `frontend/src/nexupdates.test.tsx`; then the app's file. Fill in the places marked APP.
  */
@@ -20,7 +20,7 @@ import { UPDATES_TEXTS, aboutUpdates, dailyHint, useUpdates, whatGoesOut, type F
 // APP: where the app mounts the routes, its name, its other calls by itself (the words its card names; none: []).
 const BASE = '/api/about'
 const APP = 'nexdiary'
-const OTHERS: string[] = ['die Mitteilungsdienste der Browser für Erinnerungen', 'den KI-Dienst für „Automatisch ausformulieren“, wo es jemand eingeschaltet hat']
+const OTHERS: string[] = ["the browsers' push services for reminders", 'the AI service for “Write up automatically”, where somebody switched it on']
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -62,12 +62,12 @@ function Page({ operator }: { operator: boolean }) {
       checking={state.checking}
       problem={state.problem}
       builtWith={[]}
-      texts={{ updatesWhatGoesOut: whatGoesOut(UPDATES_TEXTS.de, APP, undefined, OTHERS) }}
+      texts={{ updatesWhatGoesOut: whatGoesOut(UPDATES_TEXTS.en, APP, undefined, OTHERS) }}
     />
   )
 }
 
-async function show(operator: boolean, language = 'de'): Promise<void> {
+async function show(operator: boolean, language = 'en'): Promise<void> {
   await act(async () => root.render(<NexuiLanguage language={language}><Page operator={operator} /></NexuiLanguage>))
   await settle()
 }
@@ -97,8 +97,8 @@ afterEach(() => {
 describe('the card "Aktualisierungen" for the operator', () => {
   it('shows a newer version as a badge and links its release', async () => {
     await show(true)
-    expect(find('[data-testid="about-facts"]')!.textContent).toContain('Version 1.5.0 ist erschienen')
-    expect(stateText()).toContain('Version 1.5.0 ist erschienen')
+    expect(find('[data-testid="about-facts"]')!.textContent).toContain('Version 1.5.0 is out')
+    expect(stateText()).toContain('Version 1.5.0 is out')
     expect(card().querySelector('a')?.getAttribute('href')).toBe(`${ABOUT.releases_url}/tag/v1.5.0`)
     expect(card().textContent).toContain('heute, 09:12')
   })
@@ -106,17 +106,17 @@ describe('the card "Aktualisierungen" for the operator', () => {
   it('says when the running version is the newest, when it never checked, and when the daily check is off', async () => {
     answer = { ...answer, newer: false, latest: 'v1.4.2' }
     await show(true)
-    expect(stateText()).toBe('Das ist die neueste Version.')
+    expect(stateText()).toBe('This is the newest version.')
     act(() => root.unmount())
     root = createRoot(box)
     answer = { ...answer, checked: false, latest: null, checked_at: null, release_url: null }
     await show(true)
-    expect(stateText()).toBe('Noch nicht nachgesehen.')
+    expect(stateText()).toBe('Not checked yet.')
     act(() => root.unmount())
     root = createRoot(box)
     answer = { ...answer, update_check: false }
     await show(true)
-    expect(stateText()).toBe('Das tägliche Nachsehen ist aus.')
+    expect(stateText()).toBe('The daily check is off.')
   })
 
   it('never shows or links a tag of another form', async () => {
@@ -134,7 +134,7 @@ describe('the card "Aktualisierungen" for the operator', () => {
     await act(async () => find<HTMLButtonElement>('[data-testid="about-check"]')!.click())
     await settle()
     expect(calls.some((call) => call.method === 'POST' && call.path === `${BASE}/updates/check`)).toBe(true)
-    expect(stateText()).toContain('Version 1.5.0 ist erschienen')
+    expect(stateText()).toContain('Version 1.5.0 is out')
     await act(async () => daily.click())
     await settle()
     const put = calls.find((call) => call.method === 'PUT')!
@@ -146,7 +146,7 @@ describe('the card "Aktualisierungen" for the operator', () => {
     failing = true
     await act(async () => find<HTMLButtonElement>('[data-testid="about-check"]')!.click())
     await settle()
-    expect(find('[role="alert"]')!.textContent).toBe(UPDATES_TEXTS.de.failed)
+    expect(find('[role="alert"]')!.textContent).toBe(UPDATES_TEXTS.en.failed)
     expect(find('[data-testid="about-version"]')!.textContent).toBe('1.4.2')
   })
 })
@@ -157,7 +157,7 @@ describe('the page for a member (U2, U15)', () => {
     expect(find('[data-testid="about-version"]')!.textContent).toBe('1.4.2')
     expect(find('[data-card="about-updates"]')).toBeNull()
     expect(box.textContent).not.toContain('1.5.0')
-    expect(box.textContent).not.toContain('Aktualisierungen')
+    expect(box.textContent).not.toContain('Updates')
     expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([`GET ${BASE}`])
   })
 
@@ -171,7 +171,7 @@ describe('the page for a member (U2, U15)', () => {
     await show(true)
     expect(find('[data-testid="about-version"]')!.textContent).toBe('1.4.2')
     expect(find('[data-card="about-updates"]')).toBeNull()
-    expect(box.textContent).not.toContain('Aktualisierungen')
+    expect(box.textContent).not.toContain('Updates')
     expect(aboutUpdates(answer, true, () => 'heute')).toBeNull()
   })
 })
@@ -179,13 +179,13 @@ describe('the page for a member (U2, U15)', () => {
 describe('the page without a project page and without a public repository (U18, U20)', () => {
   it('has no row "Projektseite" while the app gives none', async () => {
     await show(true)
-    expect(find('[data-testid="about-facts"]')!.textContent).not.toContain('Projektseite')
+    expect(find('[data-testid="about-facts"]')!.textContent).not.toContain('Project page')
   })
 
   it('says "Noch keine Veröffentlichung gefunden." where GitHub knows no release', async () => {
     answer = { ...answer, checked: true, latest: null, newer: false, release_url: null }
     await show(true)
-    expect(stateText()).toBe('Noch keine Veröffentlichung gefunden.')
+    expect(stateText()).toBe('No release found yet.')
   })
 })
 

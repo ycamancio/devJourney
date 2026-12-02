@@ -1,10 +1,8 @@
-/** The two shipped languages have the same keys, the same placeholders, and no dashes as pauses. */
+/** The shipped language (English): no dashes as pauses, "trash" and never "bin", figures in the backup line. */
 
-import de from './de.json'
 import en from './en.json'
 import { whatsNewTexts } from '../test/whatsNewTexts'
 
-const whatsNewDe = await whatsNewTexts('de')
 const whatsNewEn = await whatsNewTexts('en')
 
 function flat(tree: Record<string, unknown>, prefix = ''): Map<string, string> {
@@ -16,44 +14,22 @@ function flat(tree: Record<string, unknown>, prefix = ''): Map<string, string> {
   return out
 }
 
-const german = flat(de)
 const english = flat(en)
 
-describe('shipped languages', () => {
-  it('have exactly the same keys', () => {
-    expect([...german.keys()].filter((key) => !english.has(key))).toEqual([])
-    expect([...english.keys()].filter((key) => !german.has(key))).toEqual([])
-  })
-
-  it('use the same placeholders for each key', () => {
-    const holes = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort()
-    const different = [...german].filter(([key, text]) => JSON.stringify(holes(text)) !== JSON.stringify(holes(english.get(key) ?? '')))
-    expect(different.map(([key]) => key)).toEqual([])
-  })
-
-  it('never pause with a dash', () => {
-    const dashed = [...german, ...english].filter(([, text]) => /[–—]/.test(text))
+describe('the shipped language', () => {
+  it('never pauses with a dash', () => {
+    const dashed = [...english].filter(([, text]) => /[–—]/.test(text))
     expect(dashed.map(([key]) => key)).toEqual([])
   })
 
-  it('say trash in English, never bin', () => {
+  it('says trash, never bin', () => {
     expect([...english].filter(([, text]) => /\bbins?\b/i.test(text)).map(([key, text]) => `${key}: ${text}`)).toEqual([])
     // Floor: the English texts are read at all.
     expect(english.size).toBeGreaterThan(300)
   })
 
-  it('count with figures throughout the backup line, never a figure next to a word', () => {
-    for (const key of ['server.countAccounts_one', 'server.countFiles_one']) {
-      expect(german.get(key), key).toContain('{{count}}')
-      expect(english.get(key), key).toContain('{{count}}')
-    }
-  })
-
-  it('call the program version Version in German', () => {
-    const about = [...german].filter(([key]) => key.startsWith('about.'))
-    expect(about.filter(([, text]) => /Fassung/.test(text)).map(([key, text]) => `${key}: ${text}`)).toEqual([])
-    expect(german.get('about.version')).toBe('Version')
-    expect(german.get('about.updates.current')).toBe('Das ist die neueste Version.')
+  it('counts with figures throughout the backup line, never a figure next to a word', () => {
+    for (const key of ['server.countAccounts_one', 'server.countFiles_one']) expect(english.get(key), key).toContain('{{count}}')
   })
 })
 
@@ -64,35 +40,10 @@ function strings(tree: unknown): string[] {
   return []
 }
 
-/**
- * The program version in German, as a phrase: "Fassung 1.2", "Fassung von nexdiary", "eine neue Fassung", "die erste
- * Fassung", "je Fassung", "Alle Fassungen und was sich geändert hat". What belongs to content may keep the word: "eine
- * neue Fassung einer Notiz", "Welche Fassung bleibt".
- */
-const PROGRAM_FASSUNG =
-  /Fassung\s+(?:\d|von\s+nex)|\b(?:neue|neuen|neuere|neueren|neueste|neuesten|erste|ersten|diese|dieser|jede|jeder|je|nächste|nächsten)\s+Fassung(?!en)(?!\s+(?:einer|eines|der|des|deiner|deines)\b)|Fassungen\s+und\s+was/
-
 describe('what is new', () => {
-  const german = strings(whatsNewDe)
-  const english = strings(whatsNewEn)
-
-  it('call the program version Version in German, in released entries too', () => {
-    expect(german.filter((text) => PROGRAM_FASSUNG.test(text))).toEqual([])
-    // Floor: the entries are read at all.
-    expect(german.length).toBeGreaterThan(8)
-  })
-
-  it('say trash in English', () => {
+  it('says trash', () => {
+    const english = strings(whatsNewEn)
     expect(english.filter((text) => /\bbins?\b/i.test(text))).toEqual([])
     expect(english.length).toBeGreaterThan(8)
-  })
-
-  it('know the program version when they see it, and leave the versions of content alone', () => {
-    for (const text of ['Fassung 1.4.0 ist da.', 'eine neuere Fassung von nexlore', 'Die erste Fassung von nexdiary:', 'kommt einmal je Fassung', 'Vor dieser Fassung ging es', 'Alle Fassungen und was sich geändert hat']) {
-      expect(PROGRAM_FASSUNG.test(text), text).toBe(true)
-    }
-    for (const text of ['Jede gespeicherte Fassung einer Notiz', 'eine neue Fassung einer Notiz', 'Welche Fassung bleibt', 'bekommen eine WebP-Fassung']) {
-      expect(PROGRAM_FASSUNG.test(text), text).toBe(false)
-    }
   })
 })

@@ -100,10 +100,10 @@ function serve(): void {
         ])
       if (url === '/api/journal/overview') return json({ count: 2, since: DATE, tags: [] })
       if (url === '/api/journal') return json({ days: body?.limit === 1 ? [] : [journalDay('2026-10-05'), journalDay(DATE), journalDay('2026-10-03', { cover_crop: null })], more: false })
-      if (url === '/api/shared') return json([{ from: { id: 7, name: 'tom', display_name: 'Tom', avatar: null }, date: DATE, title: 'Geteilt', excerpt: '', cover: COVER, cover_crop: CROP, new: false, heart: null }])
+      if (url === '/api/shared') return json([{ from: { id: 7, name: 'tom', display_name: 'Tom', avatar: null }, date: DATE, title: 'Shared', excerpt: '', cover: COVER, cover_crop: CROP, new: false, heart: null }])
       if (url === '/api/shares') return json([{ date: DATE, title: 'Von mir', cover: COVER, cover_crop: CROP, unreadable: false, people: [] }])
       if (url === `/api/shared/7/${DATE}`)
-        return json({ from: { id: 7, name: 'tom', display_name: 'Tom', avatar: null }, date: DATE, title: 'Geteilt', text: 'Text', tags: [], cover: COVER, cover_crop: CROP, photos: [], with_values: false, with_notes: false, heart: null, shared_at: '' })
+        return json({ from: { id: 7, name: 'tom', display_name: 'Tom', avatar: null }, date: DATE, title: 'Shared', text: 'Text', tags: [], cover: COVER, cover_crop: CROP, photos: [], with_values: false, with_notes: false, heart: null, shared_at: '' })
       if (url === '/api/stats') return json(stats())
       if (url === '/api/values') return json([])
       return json([])
@@ -157,7 +157,7 @@ function place(element: Element, width: number, height: number): void {
 }
 
 beforeAll(async () => {
-  await changeLanguage('de')
+  await changeLanguage('en')
 })
 
 beforeEach(() => {
@@ -248,11 +248,6 @@ describe('the cut of a cover where it shows', () => {
     expect(box!.querySelector('[data-cover-crop] img')!.getAttribute('src')).toBe(`/api/shared/7/${DATE}/photos/${PHOTO}`)
   })
 
-  it('on the statistics: the best day and a year ago', async () => {
-    // A year is the span shown first: its best day has a cut, its worst none.
-    await show('/statistik')
-    expect(framed()).toEqual([STYLED, STYLED])
-  })
 
   it('on the writing page, as the server keeps it', async () => {
     await show(`/tag/${DATE}/schreiben`)
@@ -264,22 +259,22 @@ describe('the cut of a cover where it shows', () => {
 describe('choosing the cut of a cover', () => {
   it('on the reading page: opened from the cover, sent with the cover, back to none with "Zurücksetzen"', async () => {
     await show(`/tag/${DATE}`)
-    await act(async () => button('Ausschnitt').click())
+    await act(async () => button('Framing').click())
     const frame = await until(() => document.querySelector<HTMLElement>('[data-cover-crop-frame]'), 'the dialog')
     // The smaller copy, the cut as it stands.
     expect(frame.querySelector('img')!.getAttribute('src')).toBe(`/api/photos/${PHOTO}/preview`)
     expect(frame.querySelector('img')!.style.transform).toBe('scale(1.5)')
     place(frame, 400, 200)
     key(frame, '+')
-    await act(async () => button('Fertig').click())
+    await act(async () => button('Done').click())
     await idle()
     const put = calls.filter((call) => call.method === 'PUT' && call.url === `/api/days/${DATE}`)
     expect(put).toHaveLength(1)
     expect(put[0].body).toMatchObject({ cover: COVER, cover_crop: { zoom: 165 } })
     expect(framed()[0][1]).toBe('scale(1.65)')
-    await act(async () => button('Ausschnitt').click())
-    await act(async () => button('Zurücksetzen').click())
-    await act(async () => button('Fertig').click())
+    await act(async () => button('Framing').click())
+    await act(async () => button('Reset').click())
+    await act(async () => button('Done').click())
     await idle()
     const last = calls.filter((call) => call.method === 'PUT').at(-1)!
     expect(last.body).toEqual({ cover: COVER, cover_crop: null })
@@ -288,30 +283,30 @@ describe('choosing the cut of a cover', () => {
 
   it('on the reading page: also from the cover picker, and only for a photo', async () => {
     await show(`/tag/${DATE}`)
-    await act(async () => button('Titelbild ändern').click())
-    await act(async () => button('Ausschnitt anpassen').click())
+    await act(async () => button('Change cover').click())
+    await act(async () => button('Adjust framing').click())
     expect(document.querySelector('[data-cover-crop-frame]')).not.toBeNull()
-    await act(async () => button('Abbrechen').click())
+    await act(async () => button('Cancel').click())
     expect(calls.some((call) => call.method === 'PUT')).toBe(false)
     act(() => root!.unmount())
     box!.remove()
     day = page({ cover: 'illu:baum.abend.herbst', cover_crop: null })
     await show(`/tag/${DATE}`)
-    expect(button('Ausschnitt')).toBeUndefined()
-    await act(async () => button('Titelbild ändern').click())
-    expect(button('Ausschnitt anpassen')).toBeUndefined()
+    expect(button('Framing')).toBeUndefined()
+    await act(async () => button('Change cover').click())
+    expect(button('Adjust framing')).toBeUndefined()
   })
 
   it('on the writing page: kept in the draft, saved with the cover, gone with another cover', async () => {
     day = page({ cover_crop: null })
     await show(`/tag/${DATE}/schreiben`)
-    await until(() => button('Ausschnitt'), 'the button')
-    await act(async () => button('Ausschnitt').click())
+    await until(() => button('Framing'), 'the button')
+    await act(async () => button('Framing').click())
     const frame = await until(() => document.querySelector<HTMLElement>('[data-cover-crop-frame]'), 'the dialog')
     place(frame, 400, 200)
     key(frame, '+')
     key(frame, 'ArrowUp')
-    await act(async () => button('Fertig').click())
+    await act(async () => button('Done').click())
     const shown = framed()
     expect(shown).toHaveLength(1)
     expect(shown[0][1]).toBe('scale(1.1)')
@@ -324,7 +319,7 @@ describe('choosing the cut of a cover', () => {
     expect(kept.body).toMatchObject({ cover: COVER, cover_crop: { zoom: 110 } })
     expect((kept.body!.cover_crop as { y: number }).y).toBeGreaterThan(500)
     // Saved with its cover.
-    await act(async () => button('Speichern').click())
+    await act(async () => button('Save').click())
     await idle()
     const saved = calls.filter((call) => call.method === 'PUT' && call.url === `/api/days/${DATE}`).at(-1)!
     expect(saved.body).toMatchObject({ cover: COVER, cover_crop: { zoom: 110 } })
@@ -333,11 +328,11 @@ describe('choosing the cut of a cover', () => {
   it('on the writing page: "Zurücksetzen" takes the cut away on the server too', async () => {
     await show(`/tag/${DATE}/schreiben`)
     await until(() => box!.querySelector('[data-cover-crop]'), 'the cover')
-    await act(async () => button('Ausschnitt').click())
-    await act(async () => button('Zurücksetzen').click())
-    await act(async () => button('Fertig').click())
+    await act(async () => button('Framing').click())
+    await act(async () => button('Reset').click())
+    await act(async () => button('Done').click())
     expect(box!.querySelector('[data-cover-crop]')).toBeNull()
-    await act(async () => button('Speichern').click())
+    await act(async () => button('Save').click())
     await idle()
     const saved = calls.filter((call) => call.method === 'PUT' && call.url === `/api/days/${DATE}`).at(-1)!
     expect(saved.body).toMatchObject({ cover: COVER, cover_crop: null })
@@ -346,8 +341,8 @@ describe('choosing the cut of a cover', () => {
 
   it('on the reading page: the same photo chosen again starts without a cut', async () => {
     await show(`/tag/${DATE}`)
-    await act(async () => button('Titelbild ändern').click())
-    await act(async () => button('Eigenes Foto').click())
+    await act(async () => button('Change cover').click())
+    await act(async () => button('Your own photo').click())
     await idle()
     const last = calls.filter((call) => call.method === 'PUT').at(-1)!
     expect(last.body).toEqual({ cover: COVER, cover_crop: null })
@@ -357,14 +352,14 @@ describe('choosing the cut of a cover', () => {
   it('on the writing page: another photo starts without a cut', async () => {
     await show(`/tag/${DATE}/schreiben`)
     await until(() => box!.querySelector('[data-cover-crop]'), 'the cover')
-    await act(async () => button('Titelbild ändern').click())
-    const other = [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button[title="Eigenes Foto"]')].find((item) => item.querySelector(`img[src*="${SECOND}"]`))!
+    await act(async () => button('Change cover').click())
+    const other = [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button[title="Your own photo"]')].find((item) => item.querySelector(`img[src*="${SECOND}"]`))!
     await act(async () => other.click())
     // The new photo is shown whole, and the button for its cut is there.
     expect(box!.querySelector('[data-cover-crop]')).toBeNull()
     expect(box!.querySelector(`img[src="/api/photos/${SECOND}"]`)).not.toBeNull()
-    expect(button('Ausschnitt')).toBeDefined()
-    await act(async () => button('Speichern').click())
+    expect(button('Framing')).toBeDefined()
+    await act(async () => button('Save').click())
     await idle()
     const saved = calls.filter((call) => call.method === 'PUT' && call.url === `/api/days/${DATE}`).at(-1)!
     expect(saved.body!.cover).toBe(`photo:${SECOND}`)
@@ -375,12 +370,12 @@ describe('choosing the cut of a cover', () => {
   it('on the writing page: an illustration starts without a cut', async () => {
     await show(`/tag/${DATE}/schreiben`)
     await until(() => box!.querySelector('[data-cover-crop]'), 'the cover')
-    await act(async () => button('Titelbild ändern').click())
-    const illustration = await until(() => document.querySelector<HTMLButtonElement>('[role=dialog] [aria-pressed=false][title]:not([title="Eigenes Foto"])'), 'an illustration')
+    await act(async () => button('Change cover').click())
+    const illustration = await until(() => document.querySelector<HTMLButtonElement>('[role=dialog] [aria-pressed=false][title]:not([title="Your own photo"])'), 'an illustration')
     await act(async () => illustration.click())
     expect(box!.querySelector('[data-cover-crop]')).toBeNull()
-    expect(button('Ausschnitt')).toBeUndefined()
-    await act(async () => button('Speichern').click())
+    expect(button('Framing')).toBeUndefined()
+    await act(async () => button('Save').click())
     await idle()
     const saved = calls.filter((call) => call.method === 'PUT' && call.url === `/api/days/${DATE}`).at(-1)!
     expect(saved.body!.cover).toMatch(/^illu:/)

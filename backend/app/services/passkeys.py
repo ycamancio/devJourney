@@ -228,7 +228,7 @@ def begin_registration(db: Session, account: Account, session_uid: str) -> str:
     challenge = _keep_for_account(account.id, "add:" + session_uid)
     options = generate_registration_options(
         rp_id=where.rp_id,
-        rp_name="nexdiary",
+        rp_name="devJourney",
         user_id=_handle(db, account),
         user_name=account.name,
         user_display_name=account.display_name or account.name,

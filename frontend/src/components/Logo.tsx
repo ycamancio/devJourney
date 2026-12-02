@@ -42,7 +42,7 @@ export function Wordmark({ size = 34 }: { size?: number }) {
     <span className="flex items-center gap-2.5">
       <LogoMark size={size} />
       <span className="text-lg font-extrabold tracking-tight text-ink">
-        NEX<span className="text-accent">DIARY</span>
+        dev<span className="text-accent">Journey</span>
       </span>
     </span>
   )

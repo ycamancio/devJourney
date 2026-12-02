@@ -375,7 +375,7 @@ def test_the_notice_that_a_draft_waits_names_no_word_of_it(ready: Model, client:
     assert client.post("/api/push/devices", json=push_service.device().subscription()).status_code == 201
     assert autowrite.run_once() == 1
     [received] = push_service.received
-    assert received.message["body"] in (autowrite.TEXTS["de"], autowrite.TEXTS["en"])
+    assert received.message["body"] == autowrite.TEXTS["en"]
     everything = str(received.message).lower()
     assert "kastanien" not in everything and "kopfweh" not in everything and "mia" not in everything
     assert received.message["url"] == f"/tag/{DAY}/schreiben"

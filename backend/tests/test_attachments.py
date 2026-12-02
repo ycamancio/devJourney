@@ -771,8 +771,8 @@ def test_the_book_lists_the_attachments_at_the_end_of_the_day_without_their_cont
     book._fonts()
     styles = book.Styles(1.0)
     layout = book.layout_of("a5")
-    words = book.TEXTS["de"]
-    options = book.Options(year=2026, format="a5", photos=False, values=False, notes=False, language="de")
+    words = book.TEXTS["en"]
+    options = book.Options(year=2026, format="a5", photos=False, values=False, notes=False, language="en")
     from datetime import date
 
     flowables = book._day(None, date(2026, 10, 20), {"title": "T", "text": "Text.", "values": {}}, options,  # type: ignore[arg-type]
@@ -781,8 +781,8 @@ def test_the_book_lists_the_attachments_at_the_end_of_the_day_without_their_cont
                            {"kind": "pdf", "name": "Programm.pdf", "url": ""},
                            {"kind": "audio", "name": "Ruf <b>", "url": ""}])
     texts = [getattr(item, "text", "") for item in flowables]
-    assert texts[-4:] == ["Anhänge", "Link · Karten · https://example.com/k", "PDF · Programm.pdf",
-                          "Ton · Ruf &lt;b&gt;"]
+    assert texts[-4:] == ["Attachments", "Link · Karten · https://example.com/k", "PDF · Programm.pdf",
+                          "Sound · Ruf &lt;b&gt;"]
 
 
 def test_nothing_of_an_attachment_but_its_sealed_bytes_lies_in_the_media_folder(

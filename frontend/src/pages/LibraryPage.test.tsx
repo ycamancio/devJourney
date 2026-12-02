@@ -111,9 +111,9 @@ describe('the storage line', () => {
   it('says how much of the limit the photos take, and how many there are', async () => {
     await show()
     const line = box.querySelector('[data-testid="storage"]')!
-    expect(line.textContent).toContain('1,2 GB von 5 GB')
-    expect(box.querySelector('[role="tab"]')!.textContent).toBe('Fotos · 5')
-    expect(line.querySelector('[role=img]')!.getAttribute('aria-label')).toBe('24 Prozent deines Platzes belegt')
+    expect(line.textContent).toContain('1.2 GB of 5 GB')
+    expect(box.querySelector('[role="tab"]')!.textContent).toBe('Photos · 5')
+    expect(line.querySelector('[role=img]')!.getAttribute('aria-label')).toBe('24 percent of your space used')
   })
 
   it('has no bar without a limit, and speaks English in English', async () => {
@@ -130,34 +130,34 @@ describe('the storage line', () => {
 describe('the photos', () => {
   it('groups them by month, newest first, and links each use to its day', async () => {
     await show()
-    expect([...box.querySelectorAll('section[aria-label] h2')].map((heading) => heading.textContent)).toEqual(['Oktober 2026', 'September 2026'])
+    expect([...box.querySelectorAll('section[aria-label] h2')].map((heading) => heading.textContent)).toEqual(['October 2026', 'September 2026'])
     expect(tiles().map((item) => item.getAttribute('data-photo'))).toEqual([id(1), id(2), id(3)])
     const links = (n: number) => [...tile(n).querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')])
     // A note of today leads to "Today", the cover and the text of a day to that day.
-    expect(links(1)).toEqual([['An Notiz vom 7. Oktober', '/']])
-    expect(links(2)).toEqual([['Titelbild von 4. Oktober', '/tag/2026-10-04'], ['Im Text von 4. Oktober', '/tag/2026-10-04']])
+    expect(links(1)).toEqual([['On a note of October 7', '/']])
+    expect(links(2)).toEqual([['Cover of October 4', '/tag/2026-10-04'], ['In the text of October 4', '/tag/2026-10-04']])
     expect(tile(2).querySelector('[data-unused]')).toBeNull()
     // Nothing uses it: said so, with the day.
-    expect(tile(3).querySelector('[data-unused]')!.textContent).toContain('Nicht verwendet')
-    expect(links(3)).toEqual([['30. September', '/tag/2026-09-30']])
+    expect(tile(3).querySelector('[data-unused]')!.textContent).toContain('Not used')
+    expect(links(3)).toEqual([['September 30', '/tag/2026-09-30']])
     // The small copies in the grid, not the originals.
     expect(tile(1).querySelector('img')!.getAttribute('src')).toBe(`/api/photos/${id(1)}/preview`)
   })
 
   it('loads the next page when asked and joins the months', async () => {
     await show()
-    await act(async () => button('Mehr laden')!.click())
+    await act(async () => button('Load more')!.click())
     await until(() => tiles().length === 5, 'the next page')
     expect(calls.filter((call) => call.url.startsWith('/api/photos/library')).map((call) => new URL(call.url, 'http://x').searchParams.get('before'))).toEqual([null, 'cursor-1'])
-    expect([...box.querySelectorAll('section[aria-label] h2')].map((heading) => heading.textContent)).toEqual(['Oktober 2026', 'September 2026', 'August 2026'])
-    expect(button('Mehr laden')).toBeUndefined()
+    expect([...box.querySelectorAll('section[aria-label] h2')].map((heading) => heading.textContent)).toEqual(['October 2026', 'September 2026', 'August 2026'])
+    expect(button('Load more')).toBeUndefined()
     // September 30 and September 12 stand in one month.
     expect([...box.querySelectorAll('section[aria-label]')[1].querySelectorAll('li[data-photo]')].map((item) => item.getAttribute('data-photo'))).toEqual([id(3), id(4)])
   })
 
   it('keeps only what nothing uses on the filter, asked of the server', async () => {
     await show()
-    await act(async () => button('Nicht verwendet')!.click())
+    await act(async () => button('Not used')!.click())
     await until(() => tiles().length === 1, 'the filter')
     expect(tiles()[0].getAttribute('data-photo')).toBe(id(3))
     expect(calls.filter((call) => call.url.startsWith('/api/photos/library')).pop()!.url).toContain('unused=1')
@@ -167,8 +167,8 @@ describe('the photos', () => {
     storage = { used: 0, limit: 5 * 1024 ** 3, count: 0 }
     emptyLibrary = true
     await show()
-    expect(box.querySelector('[data-testid="library-empty"]')!.textContent).toContain('noch keine Fotos')
-    expect(button('Auswählen')).toBeUndefined()
+    expect(box.querySelector('[data-testid="library-empty"]')!.textContent).toContain('You have no photos yet. They appear here as soon as you upload one or take one from Immich.')
+    expect(button('Select')).toBeUndefined()
   })
 
   it('says what went wrong in words', async () => {
@@ -185,24 +185,24 @@ describe('the big view and deleting', () => {
     await act(async () => tile(2).querySelector('button')!.click())
     const view = await until(() => document.querySelector<HTMLElement>('[data-lightbox]'), 'the big view')
     expect(view.querySelector('img')!.getAttribute('src')).toBe(`/api/photos/${id(2)}`)
-    expect(view.textContent).toContain('2 von 3')
+    expect(view.textContent).toContain('2 of 3')
   })
 
   it('chooses several, shows what is used in the question, and removes the deleted ones from the page and the storage line', async () => {
     await show()
-    await act(async () => button('Auswählen')!.click())
+    await act(async () => button('Select')!.click())
     await act(async () => tile(2).querySelector('button')!.click())
     await act(async () => tile(3).querySelector('button')!.click())
     expect(tile(2).querySelector('button')!.className).toContain('ring-accent')
     // A tap while choosing does not open the big view.
     expect(document.querySelector('[data-lightbox]')).toBeNull()
     storage = { used: 1000, limit: 5 * 1024 ** 3, count: 3 }
-    await act(async () => button('2 Fotos löschen')!.click())
+    await act(async () => button('Delete 2 photos')!.click())
     const question = await until(() => document.querySelector<HTMLElement>('[role=dialog]'), 'the question')
-    expect(question.textContent).toContain('Eines davon wird noch verwendet')
-    await act(async () => [...question.querySelectorAll('button')].find((item) => item.textContent === '2 Fotos löschen')!.click())
+    expect(question.textContent).toContain('One of them is still used (cover, text or note) and disappears there too.')
+    await act(async () => [...question.querySelectorAll('button')].find((item) => item.textContent === 'Delete 2 photos')!.click())
     await eventually(() => expect(tiles().map((item) => item.getAttribute('data-photo'))).toEqual([id(1)]), 'the photos going')
     expect(calls.find((call) => call.url === '/api/photos/delete')!.body).toEqual({ ids: [id(2), id(3)] })
-    await eventually(() => expect(box.querySelector('[role="tab"]')!.textContent).toBe('Fotos · 3'), 'the count of the photos')
+    await eventually(() => expect(box.querySelector('[role="tab"]')!.textContent).toBe('Photos · 3'), 'the count of the photos')
   })
 })

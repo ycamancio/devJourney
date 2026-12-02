@@ -1,6 +1,6 @@
 /**
  * The shelf and the book: a volume per year as wide as it is full (a leap year counts 366 days), the open volume's
- * numbers and sentence, opening a year asks the server for that year only and again shows all, and "Als Buch" sets the
+ * numbers and sentence, opening a year asks the server for that year only and again shows all, and "As a book" sets the
  * PDF on the server, asks how far it is, lets the browser fetch it once and says it is done; a busy server and a
  * closed dialog are dealt with.
  */
@@ -110,49 +110,49 @@ describe('the shelf', () => {
     await show(<Shelf volumes={VOLUMES} thisYear={2026} daysLeft={83} year={null} onYear={onYear} name="Jule" />)
     const spines = [...box.querySelectorAll<HTMLElement>('[data-volume]')]
     expect(spines.map((spine) => spine.style.width)).toEqual(['76px', '35px', '44px'])
-    expect(spines[0].getAttribute('aria-label')).toBe('Band 2024, 366 Seiten')
-    expect(box.querySelector('[title="Band 2027 wartet"]')).not.toBeNull()
-    expect(box.textContent).toContain('Band 2026')
-    expect(box.textContent).toContain('111 von 365 Seiten')
+    expect(spines[0].getAttribute('aria-label')).toBe('Volume 2024, 366 pages')
+    expect(box.querySelector('[title="Volume 2027 is waiting"]')).not.toBeNull()
+    expect(box.textContent).toContain('Volume 2026')
+    expect(box.textContent).toContain('111 of 365 pages')
     // The days after today up to New Year's Eve, as the server counts them; not the pages still free.
-    expect(box.textContent).toContain('Noch 83 Tage bis Silvester. Jede Seite bleibt, auch wenn mal eine Woche fehlt.')
+    expect(box.textContent).toContain("83 days left until New Year's Eve. Every page stays, even when a week is missing.")
     await click(spines[0])
     expect(onYear).toHaveBeenCalledWith(2024)
   })
 
   it('says one day, and the last day of the year, in their own words', async () => {
     await show(<Shelf volumes={VOLUMES} thisYear={2026} daysLeft={1} year={null} onYear={() => undefined} name="Jule" />)
-    expect(box.textContent).toContain('Noch 1 Tag bis Silvester.')
+    expect(box.textContent).toContain("1 day left until New Year's Eve.")
     act(() => root.unmount())
     box.remove()
     await show(<Shelf volumes={VOLUMES} thisYear={2026} daysLeft={0} year={null} onYear={() => undefined} name="Jule" />)
-    expect(box.textContent).toContain('Heute ist Silvester. Jede Seite bleibt, auch wenn mal eine Woche fehlt.')
+    expect(box.textContent).toContain("It is New Year's Eve today. Every page stays, even when a week is missing.")
     expect(box.textContent).not.toContain('Noch 0')
   })
 
   it('draws the first volume as full as the server counts it, from its first page on', async () => {
     const first = [{ year: 2026, pages: 3, days: 84, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0] }]
     await show(<Shelf volumes={first} thisYear={2026} daysLeft={83} year={null} onYear={() => undefined} name="Jule" />)
-    expect(box.textContent).toContain('3 von 84 Seiten')
+    expect(box.textContent).toContain('3 of 84 pages')
     const spine = box.querySelector<HTMLElement>('[data-volume]')!
     expect(spine.style.width).toBe(`${30 + Math.round((3 / 84) * 46)}px`)
   })
 
   it('counts a leap year as 366 days and calls an old volume finished', async () => {
     await show(<Shelf volumes={VOLUMES} thisYear={2026} daysLeft={83} year={2024} onYear={() => undefined} name="Jule" />)
-    expect(box.textContent).toContain('366 von 366 Seiten')
-    expect(box.textContent).toContain('Ein abgeschlossener Band.')
-    expect(button('Nur 2024')!.getAttribute('aria-pressed')).toBe('true')
+    expect(box.textContent).toContain('366 of 366 pages')
+    expect(box.textContent).toContain('A finished volume.')
+    expect(button('Only 2024')!.getAttribute('aria-pressed')).toBe('true')
   })
 
   it('opens a year in the journal on the server and shows all again', async () => {
     await show(<JournalPage />)
     const journal = () => calls.filter((call) => call.url === '/api/journal')
     expect(journal().at(-1)!.body).toEqual({ limit: 24 })
-    await click(button('2026 aufschlagen'))
+    await click(button('Open 2026'))
     expect(journal().at(-1)!.body).toEqual({ limit: 24, year: 2026 })
     expect(box.textContent).not.toContain('Alt')
-    await click(button('Nur 2026'))
+    await click(button('Only 2026'))
     expect(journal().at(-1)!.body).toEqual({ limit: 24 })
     await click(box.querySelector('[data-volume="2025"]'))
     expect(journal().at(-1)!.body).toEqual({ limit: 24, year: 2025 })
@@ -169,16 +169,16 @@ describe('the book', () => {
   it('previews the year and says about how many pages it gets', async () => {
     await show(<BookDialog volume={volume} name="Jule" onClose={() => undefined} onDone={() => undefined} pollMs={5} />)
     const dialog = document.querySelector('[role="dialog"]')!
-    expect(dialog.getAttribute('aria-label')).toBe('2026 als Buch')
-    expect(dialog.textContent).toContain('Das Tagebuch von Jule')
-    expect(dialog.textContent).toContain('Kapitel')
+    expect(dialog.getAttribute('aria-label')).toBe('2026 as a book')
+    expect(dialog.textContent).toContain('The diary of Jule')
+    expect(dialog.textContent).toContain('Chapter')
     expect(dialog.textContent).toContain('September')
-    expect(dialog.textContent).toContain('100 Tage')
+    expect(dialog.textContent).toContain('100 days')
     // Title, contents, two months, 111 days.
-    expect(dialog.textContent).toContain('Etwa 115 Seiten. Das PDF entsteht auf eurem Server und geht nirgendwo hin.')
+    expect(dialog.textContent).toContain('About 115 pages. The PDF is made on your server and goes nowhere else.')
+    // Ratings are gone from the devotional journal: the book offers none.
     expect(dialog.textContent).not.toContain('Laune 7/10')
-    await click(button('Werte unter jedem Tag'))
-    expect(dialog.textContent).toContain('Laune 7/10')
+    expect(button('Values under each day')).toBeUndefined()
     expect(calls.find((call) => call.url === '/api/journal')!.body).toEqual({ limit: 60, year: 2026 })
   })
 
@@ -191,10 +191,11 @@ describe('the book', () => {
     statuses = [{ state: 'working', pages: 0, error: null }, { state: 'done', pages: 3, error: null }]
     await show(<BookDialog volume={volume} name="Jule" onClose={() => undefined} onDone={onDone} pollMs={5} />)
     await click(button('A4'))
-    await click(button('Rohnotizen im Anhang'))
-    await click(button('PDF erstellen'))
-    expect(button('Wird gesetzt …')).toBeDefined()
-    expect(calls.find((call) => call.url === '/api/book')!.body).toEqual({ year: 2026, format: 'a4', photos: true, values: false, notes: true })
+    // Notes are not part of the app any more: the book has no switch for them.
+    expect(button('Raw notes in an appendix')).toBeUndefined()
+    await click(button('Make the PDF'))
+    expect(button('Setting the pages …')).toBeDefined()
+    expect(calls.find((call) => call.url === '/api/book')!.body).toEqual({ year: 2026, format: 'a4', photos: true, values: false, notes: false })
     await until(() => onDone.mock.calls.length > 0, 'the book to be done')
     expect(onDone).toHaveBeenCalledWith('nexdiary-2026.pdf', 3)
     expect(clicked).toHaveLength(1)
@@ -206,24 +207,24 @@ describe('the book', () => {
   it('says when another book is being set', async () => {
     start = { status: 503, body: { detail: { code: 'book_busy', message: 'x' } } }
     await show(<BookDialog volume={volume} name="Jule" onClose={() => undefined} onDone={() => undefined} pollMs={5} />)
-    await click(button('PDF erstellen'))
-    expect(document.querySelector('[role="alert"]')!.textContent).toBe('Gerade wird schon ein Buch gesetzt. Versuch es gleich noch einmal.')
-    expect(button('PDF erstellen')!.hasAttribute('disabled')).toBe(false)
+    await click(button('Make the PDF'))
+    expect(document.querySelector('[role="alert"]')!.textContent).toBe('A book is being set right now. Try again in a moment.')
+    expect(button('Make the PDF')!.hasAttribute('disabled')).toBe(false)
   })
 
   it('says why a book failed', async () => {
     statuses = [{ state: 'failed', pages: 0, error: 'book_too_long' }]
     await show(<BookDialog volume={volume} name="Jule" onClose={() => undefined} onDone={() => undefined} pollMs={5} />)
-    await click(button('PDF erstellen'))
+    await click(button('Make the PDF'))
     await until(() => document.querySelector('[role="alert"]'), 'the reason')
-    expect(document.querySelector('[role="alert"]')!.textContent).toBe('Das Buch hat zu lange gebraucht und wurde abgebrochen.')
+    expect(document.querySelector('[role="alert"]')!.textContent).toBe('The book took too long and was stopped.')
   })
 
   it('gives the book up when the dialog closes before the server answered the start', async () => {
     let release = () => undefined as void
     startGate = new Promise<void>((resolve) => (release = resolve))
     await show(<BookDialog volume={volume} name="Jule" onClose={() => undefined} onDone={() => undefined} pollMs={5} />)
-    await act(async () => button('PDF erstellen')!.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await act(async () => button('Make the PDF')!.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     await until(() => calls.some((call) => call.url === '/api/book'), 'the start to go out')
     act(() => root.unmount())
     release()
@@ -236,7 +237,7 @@ describe('the book', () => {
     statuses = Array.from({ length: 1000 }, () => ({ state: 'working', pages: 0, error: null }))
     await show(<BookDialog volume={volume} name="Jule" onClose={() => undefined} onDone={() => undefined} pollMs={5} />)
     // Not `click`: the dialog keeps asking, so the fake API is never quiet while the book is set.
-    await act(async () => button('PDF erstellen')!.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await act(async () => button('Make the PDF')!.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     await until(() => calls.some((call) => call.url === '/api/book/job1'), 'the first question how far it is')
     act(() => root.unmount())
     const asked = calls.filter((call) => call.url === '/api/book/job1').length
@@ -250,7 +251,7 @@ describe('the book', () => {
   it('opens from the shelf', async () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
     await show(<Shelf volumes={VOLUMES} thisYear={2026} daysLeft={83} year={null} onYear={() => undefined} name="Jule" />)
-    await click(button('Als Buch'))
+    await click(button('As a book'))
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
   })
 })

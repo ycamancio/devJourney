@@ -115,7 +115,7 @@ async function click(element: Element | null | undefined): Promise<void> {
 }
 
 beforeAll(async () => {
-  await changeLanguage('de')
+  await changeLanguage('en')
 })
 
 beforeEach(() => {
@@ -138,23 +138,23 @@ afterEach(() => {
 describe('the journal', () => {
   it('shows a blog, the newest day large, and goes on with the next page', async () => {
     await show('/tagebuch')
-    expect(box.textContent).toContain('4 Tage aufgeschrieben, seit Mai 2026.')
+    expect(box.textContent).toContain('4 days written down, since May 2026.')
     const titles = () => [...box.querySelectorAll('h2, h3')].map((heading) => heading.textContent)
     expect(titles()).toEqual(['Zu viel auf einmal', FIRST[1].title, 'Ende September'])
     expect(box.querySelectorAll('img[src="x"]')).toHaveLength(0)
-    expect(box.textContent).toContain('geteilt')
+    expect(box.textContent).toContain('shared')
     expect(box.querySelector('a[href="/tag/2026-10-05"]')).not.toBeNull()
-    await click([...box.querySelectorAll('button')].find((button) => button.textContent === 'Mehr laden'))
+    await click([...box.querySelectorAll('button')].find((button) => button.textContent === 'Load more'))
     expect(titles()).toEqual(['Zu viel auf einmal', FIRST[1].title, 'Ende September', 'Weiter zurück'])
     expect(calls.some((call) => call.url === '/api/journal' && (call.body as { before?: string }).before === '2026-09-30')).toBe(true)
-    expect([...box.querySelectorAll('button')].some((button) => button.textContent === 'Mehr laden')).toBe(false)
+    expect([...box.querySelectorAll('button')].some((button) => button.textContent === 'Load more')).toBe(false)
     expect((window as { __xss?: number }).__xss).toBeUndefined()
   })
 
   it('shows a timeline grouped by month', async () => {
     me.profile = { ...me.profile, journal: 'timeline' }
     await show('/tagebuch')
-    expect([...box.querySelectorAll('section > h2')].map((heading) => heading.textContent)).toEqual(['Oktober 2026', 'September 2026'])
+    expect([...box.querySelectorAll('section > h2')].map((heading) => heading.textContent)).toEqual(['October 2026', 'September 2026'])
     expect(box.querySelectorAll('section a')).toHaveLength(3)
     expect(box.textContent).toContain('#familie')
   })
@@ -183,17 +183,15 @@ describe('the journal', () => {
     const searches = calls.filter((call) => call.url.startsWith('/api/search'))
     expect(searches).toEqual([{ method: 'POST', url: '/api/search', body: { q: 'kastanien' } }])
     expect(calls.every((call) => !call.url.includes('kastanien'))).toBe(true)
-    expect(box.textContent).toContain('2 Treffer')
+    // The day found through a note alone is not listed: notes are not part of the app any more.
+    expect(box.textContent).toContain('1 result')
     expect(box.querySelector('mark')?.textContent).toBe('kastanien')
-    expect(box.querySelector('a[href="/tag/2026-10-06/schreiben"]')?.textContent).toContain('Nur Notizen, noch keine Seite')
+    expect(box.querySelector('a[href="/tag/2026-10-06/schreiben"]')).toBeNull()
   })
 
-  it('puts the hits of a search in the order of their days, a page once', () => {
+  it('puts the hits of a search in the order of their days, a page once, and leaves out what only a note holds', () => {
     const entries = searchEntries({ results: [{ date: '2026-10-04', kind: 'title', snippet: 'Sonntag' }, { date: '2026-10-04', kind: 'note', snippet: 'notiz' }, { date: '2026-10-01', kind: 'note', snippet: 'nur notiz' }], more: false, days: { '2026-10-04': FIRST[1] } })
-    expect(entries.map((entry) => [entry.date, entry.excerpt, entry.onlyNotes ?? false])).toEqual([
-      ['2026-10-04', FIRST[1].excerpt, false],
-      ['2026-10-01', 'nur notiz', true],
-    ])
+    expect(entries.map((entry) => [entry.date, entry.excerpt])).toEqual([['2026-10-04', FIRST[1].excerpt]])
   })
 
   it('shows the name of an attachment the search found in place of the start of the page', () => {
@@ -203,18 +201,17 @@ describe('the journal', () => {
 })
 
 describe('a day read', () => {
-  it('shows the page, its values, the heart of whom it is shared with, and the notes folded away', async () => {
+  it('shows the page, no ratings, the heart of whom it is shared with, and the notes folded away', async () => {
     await show('/tag/2026-10-04')
     expect(box.querySelector('h1')?.textContent).toBe('Sonntag')
     expect(box.querySelector('.prose-diary strong')?.textContent).toBe('See')
-    expect(box.textContent).toContain('Stimmung')
-    expect(box.textContent).toContain('9/10')
-    expect(box.querySelector('[aria-label="Tom hat ein Herz geschickt"]')).not.toBeNull()
+    // Ratings are gone from the devotional journal: the page shows none.
+    expect(box.textContent).not.toContain('9/10')
+    expect(box.querySelector('[aria-label="Tom sent a heart"]')).not.toBeNull()
     expect(box.textContent).not.toContain('see! wasser kalt')
-    // The notes fold out; the other button that opens something is the menu of the attachments.
-    await click(box.querySelector('button[aria-expanded]:not([aria-haspopup])'))
-    expect(box.textContent).toContain('see! wasser kalt')
-    expect(box.querySelector('a[href="/tag/2026-10-04/schreiben"]')?.textContent).toContain('Bearbeiten')
+    // Notes are not part of the app any more: nothing folds them out.
+    expect(box.querySelector('button[aria-expanded]:not([aria-haspopup])')).toBeNull()
+    expect(box.querySelector('a[href="/tag/2026-10-04/schreiben"]')?.textContent).toContain('Edit')
   })
 
   it('offers the same calendar day a year back, also after a leap day, and only if it is that very day', async () => {
@@ -237,19 +234,19 @@ describe('a day read', () => {
 
   it('shares with exactly whom was chosen, and what', async () => {
     await show('/tag/2026-10-04')
-    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Teilen')))
+    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Share')))
     const dialog = box.querySelector('[role=dialog]')!
-    expect(dialog.textContent).toContain('Diesen Tag teilen')
+    expect(dialog.textContent).toContain('Share this day')
     const person = (name: string) => [...dialog.querySelectorAll('button[aria-pressed]')].find((button) => button.textContent?.includes(name))!
     expect(person('Tom').getAttribute('aria-pressed')).toBe('true')
-    expect(dialog.textContent).toContain('Was sieht Tom?')
+    expect(dialog.textContent).toContain('What does Tom see?')
     await click(person('Mia'))
-    expect(dialog.textContent).toContain('Was sieht die Familie?')
+    expect(dialog.textContent).toContain('What does the family see?')
     await click(person('Tom'))
-    await click(dialog.querySelector('[aria-label="Notizen mit teilen"]'))
-    await click([...dialog.querySelectorAll('button')].find((button) => button.textContent === 'Teilen'))
+    expect(dialog.querySelector('[aria-label="Share notes too"]')).toBeNull()
+    await click([...dialog.querySelectorAll('button')].find((button) => button.textContent === 'Share'))
     const put = calls.find((call) => call.method === 'PUT' && call.url === '/api/days/2026-10-04/shares')
-    expect(put?.body).toEqual({ to: [3], with_values: false, with_notes: true })
+    expect(put?.body).toEqual({ to: [3], with_values: false, with_notes: false })
     expect(box.querySelector('[role=dialog]')).toBeNull()
   })
 
@@ -260,8 +257,8 @@ describe('a day read', () => {
     // A photo of the day stands as a preview among the others; a tap opens the original.
     expect(grid).toContain(`/api/photos/${DAY_PHOTO}/preview`)
     expect(grid.some((src) => src?.includes('f'.repeat(32)))).toBe(false)
-    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Teilen')))
-    expect(box.querySelector('[role=dialog]')?.textContent).toContain('Das Titelbild ist ein Foto aus deinen Notizen und wird mitgezeigt.')
+    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Share')))
+    expect(box.querySelector('[role=dialog]')?.textContent).toContain('The cover is a photo from your notes and is shown too.')
   })
 
   it('shows a photo that stands in the text inside the text and not a second time among the photos of the day', async () => {
@@ -278,9 +275,9 @@ describe('a day read', () => {
   it('picks a cover from the whole collection of Immich: the photo becomes one of the day and its cover', async () => {
     immichOn = true
     await show('/tag/2026-10-04')
-    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Titelbild ändern')))
-    await click([...document.querySelectorAll('button')].find((button) => button.textContent?.includes('Weitere aus Immich')))
-    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Aus Immich wählen')
+    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Change cover')))
+    await click([...document.querySelectorAll('button')].find((button) => button.textContent?.includes('More from Immich')))
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Choose from Immich')
     await click(document.querySelector('[data-immich-tiles] button:has(img)'))
     expect(calls.find((call) => call.method === 'POST' && call.url === `/api/immich/photos/${COLLECTION}`)?.body).toEqual({ date: '2026-10-04', anywhen: true })
     expect(calls.filter((call) => call.method === 'PUT' && call.url === '/api/days/2026-10-04').map((call) => call.body)).toEqual([{ cover: `photo:${TAKEN}` }])
@@ -289,22 +286,22 @@ describe('a day read', () => {
 
   it('offers no way into the collection where there is no Immich', async () => {
     await show('/tag/2026-10-04')
-    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Titelbild ändern')))
-    expect([...document.querySelectorAll('button')].some((button) => button.textContent?.includes('Weitere aus Immich'))).toBe(false)
+    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Change cover')))
+    expect([...document.querySelectorAll('button')].some((button) => button.textContent?.includes('More from Immich'))).toBe(false)
   })
 
   it('says nothing of the kind for an illustration', async () => {
     await show('/tag/2026-10-04')
-    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Teilen')))
-    expect(box.querySelector('[role=dialog]')?.textContent).not.toContain('Titelbild ist ein Foto')
+    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Share')))
+    expect(box.querySelector('[role=dialog]')?.textContent).not.toContain('Titelbild ist ein photo')
   })
 
   it('ends sharing when nobody is chosen', async () => {
     await show('/tag/2026-10-04')
-    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Teilen')))
+    await click([...box.querySelectorAll('button')].find((button) => button.textContent?.includes('Share')))
     const dialog = box.querySelector('[role=dialog]')!
     await click([...dialog.querySelectorAll('button[aria-pressed]')].find((button) => button.textContent?.includes('Tom')))
-    const end = [...dialog.querySelectorAll('button')].find((button) => button.textContent === 'Teilen beenden')
+    const end = [...dialog.querySelectorAll('button')].find((button) => button.textContent === 'Stop sharing')
     expect(end).toBeDefined()
     await click(end)
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ to: [], with_values: false, with_notes: false })

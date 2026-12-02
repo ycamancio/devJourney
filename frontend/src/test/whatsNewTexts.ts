@@ -5,7 +5,7 @@
  */
 export type WhatsNewTexts = Record<string, { lead: string; sections: { title: string; where: string; body: string }[]; smallTitle: string; small: string[] }>
 
-export async function whatsNewTexts(language: 'de' | 'en'): Promise<WhatsNewTexts> {
+export async function whatsNewTexts(language: 'en'): Promise<WhatsNewTexts> {
   const fs = await import(/* @vite-ignore */ 'node:' + 'fs')
   const url = await import(/* @vite-ignore */ 'node:' + 'url')
   // A name in a variable: vite would take `new URL('<literal>', import.meta.url)` for an asset of the page.

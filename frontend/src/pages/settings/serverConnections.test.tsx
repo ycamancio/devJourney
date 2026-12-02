@@ -1,6 +1,6 @@
 /**
- * Server › Verbindungen (plan E67, ui 1.2.1): the operator's area right after General holds "Andere nex-Apps", then
- * "Schnittstellen" with the MCP settings, the same cards as before with the same switches. General no longer has them,
+ * Server › Verbindungen (plan E67, ui 1.2.1): the operator's area right after General holds "Other nex apps", then
+ * "Interfaces" with the MCP settings, the same cards as before with the same switches. General no longer has them,
  * and the addresses of before (`/settings/general#nex-apps`, `#interfaces`: the cards' "Einrichten", a partner's link,
  * saved links) lead to the new area with their anchor.
  */
@@ -23,7 +23,7 @@ vi.mock('./LanguagesArea', async (original) => ({ ...(await original()), ...(awa
 
 const me = (): Me =>
   ({
-    id: 1, name: 'op', display_name: 'Operator', role: 'operator', sign_in: 'password', email: 'op@example.com', language: 'de',
+    id: 1, name: 'op', display_name: 'Operator', role: 'operator', sign_in: 'password', email: 'op@example.com', language: 'en',
     two_factor: true, totp: true, passkeys: 0, two_factor_recovery_left: 10, avatar: null, version: '0.1.0', whats_new_seen: '0.1.0',
     profile: { palette: 'salbei', mode: 'light', layout: 'page', quick_start: true, journal: 'blog', timezone: 'Europe/Berlin', timezone_source: 'browser', ai: true },
   }) as Me
@@ -95,14 +95,14 @@ describe('Server › Verbindungen (E67)', () => {
   it('holds "Andere nex-Apps", then "Schnittstellen", under the kit title and line, with every switch of both', async () => {
     await show('/settings/server-connections')
     expect(where()).toBe('/settings/server-connections')
-    const words = areaText(NEXUI_TEXTS.de, 'server-connections', { app: 'nexdiary' })!
+    const words = areaText(NEXUI_TEXTS.en, 'server-connections', { app: 'nexdiary' })!
     expect(heading()).toBe(words.title)
-    expect(heading()).toBe('Verbindungen')
+    expect(heading()).toBe('Connections')
     expect(area()!.textContent).toContain(words.text)
     expect(box.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe('/settings/server-connections')
     expect(cards()).toEqual(['nex-apps', 'interfaces'])
     const text = area()!.textContent
-    for (const name of ['Verbindungen mit anderen nex-Apps', 'Verbindungen ins eigene Netz', 'Adresse von nextasks', 'Programmschnittstelle (API) für Mitglieder', 'MCP-Zugang']) {
+    for (const name of ['Connections with other nex apps', 'Connections into the local network', 'Address of nextasks', 'Programming interface (API) for members', 'MCP access']) {
       expect(text).toContain(name)
     }
     for (const id of ['connections-switch', 'interfaces-api', 'interfaces-mcp']) {
@@ -133,7 +133,7 @@ describe('Server › Verbindungen (E67)', () => {
     expect(where()).toBe('/settings/general')
     expect(cards()).toEqual(['AttachmentsCard', 'PushServerCard', 'LanguagesArea'])
     expect(area()!.querySelector('#nex-apps, #interfaces')).toBeNull()
-    expect(area()!.textContent).not.toContain('Schnittstellen')
+    expect(area()!.textContent).not.toContain('Interfaces')
     expect(area()!.textContent).not.toContain('andere nex-Apps')
     await hide()
   })

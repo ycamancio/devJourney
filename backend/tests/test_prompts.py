@@ -22,7 +22,7 @@ from .conftest import new_client, person
 
 MONDAY = datetime(2026, 10, 5, 18, 0, tzinfo=UTC)
 SUNDAY = datetime(2026, 10, 11, 18, 0, tzinfo=UTC)
-DEFAULT_IDS = [f"{entry['id']}.{index}" for entry in prompts.SETS[:4] for index in range(len(entry["de"][1]))]
+DEFAULT_IDS = [f"{entry['id']}.{index}" for entry in prompts.SETS[:4] for index in range(len(entry["en"][1]))]
 
 
 @pytest.fixture
@@ -42,13 +42,13 @@ def text_of(client: TestClient) -> str | None:
     return found["text"] if found else None
 
 
-def german(client: TestClient) -> None:
-    client.put("/api/me/language", json={"language": "de"})
+def english(client: TestClient) -> None:
+    client.put("/api/me/language", json={"language": "en"})
     client.put("/api/me/preferences", json={"timezone": "UTC"})
 
 
-def german_questions() -> set[str]:
-    return {text for entry in prompts.SETS for text in entry["de"][1]}
+def english_questions() -> set[str]:
+    return {text for entry in prompts.SETS for text in entry["en"][1]}
 
 
 def answer(client: TestClient, asked: dict[str, str], text: str = "eine antwort") -> dict[str, Any]:
@@ -66,38 +66,38 @@ def own_texts(client: TestClient) -> list[str]:
     return [entry["text"] for entry in client.get("/api/prompts").json()["own"]]
 
 
-def test_the_groups_come_in_both_languages_alike() -> None:
+def test_the_groups_come_in_english() -> None:
     assert [entry["id"] for entry in prompts.SETS] == ["schoen", "gefuehle", "wuensche", "dank", "menschen",
                                                        "rueckblick"]
     for entry in prompts.SETS:
-        assert len(entry["de"][1]) == len(entry["en"][1]) >= 3, entry["id"]
-        for text in [entry["de"][0], entry["en"][0], *entry["de"][1], *entry["en"][1]]:
+        assert set(entry) == {"id", "on", "en"}, "English only"
+        assert len(entry["en"][1]) >= 3, entry["id"]
+        for text in [entry["en"][0], *entry["en"][1]]:
             assert "–" not in text and "—" not in text and len(text) <= prompts.QUESTION_MAX, text
-    # The German questions, word for word.
-    assert prompts.SETS[0]["de"][1][0] == "Was hat dich heute glücklich gemacht?"
-    assert prompts.SETS[5]["de"] == ("Rückblick am Sonntag", ["Was war das Beste an dieser Woche?",
-                                                              "Was hast du diese Woche gelernt?",
-                                                              "Was nimmst du dir für nächste Woche vor?"])
+    # The questions, word for word.
+    assert prompts.SETS[0]["en"][1][0] == "What made you happy today?"
+    assert prompts.SETS[5]["en"] == ("Looking back on Sunday", ["What was the best thing about this week?",
+                                                                "What did you learn this week?",
+                                                                "What do you plan for next week?"])
 
 
 def test_four_groups_are_on_from_the_start(client: TestClient, account: Account, at: list[datetime]) -> None:
-    german(client)
+    english(client)
     view = client.get("/api/prompts").json()
     assert view["on"] is True and view["own"] == []
     assert [(entry["id"], entry["on"]) for entry in view["sets"]] == [
         ("schoen", True), ("gefuehle", True), ("wuensche", True), ("dank", True), ("menschen", False),
         ("rueckblick", False)]
-    assert view["sets"][0]["name"] == "Schöne Momente"
-    client.put("/api/me/language", json={"language": "en"})
+    assert view["sets"][0]["name"] == "Lovely moments"
     assert client.get("/api/prompts").json()["sets"][0]["name"] == "Lovely moments"
     assert text_of(client) in {text for entry in prompts.SETS for text in entry["en"][1]}
 
 
 def test_the_question_of_the_day_stays_all_day_and_moves_on_the_next(client: TestClient, account: Account,
                                                                      at: list[datetime]) -> None:
-    german(client)
+    english(client)
     first = question(client)
-    assert first and first["text"] in german_questions() and first["id"] in DEFAULT_IDS
+    assert first and first["text"] in english_questions() and first["id"] in DEFAULT_IDS
     at[0] = MONDAY.replace(hour=23, minute=59)
     assert question(client) == first, "the same all day"
     with new_client(account) as other_browser:
@@ -108,12 +108,13 @@ def test_the_question_of_the_day_stays_all_day_and_moves_on_the_next(client: Tes
 
 def test_the_question_of_the_day_is_the_same_in_every_language(client: TestClient, account: Account,
                                                                at: list[datetime]) -> None:
-    """Without an own language the page's language decides the words, never which question it is."""
+    """Without an own language the page's language never changes the question: the words are English for every page
+    (German is no longer shipped)."""
     client.put("/api/me/preferences", json={"timezone": "UTC"})
     german_one = client.get("/api/today", headers={"X-Nexdiary-Language": "de"}).json()["question"]
     english_one = client.get("/api/today", headers={"X-Nexdiary-Language": "en"}).json()["question"]
-    assert german_one["id"] == english_one["id"] and german_one["text"] != english_one["text"]
-    # Answered in German, it is answered in English too.
+    assert german_one == english_one
+    # Answered from a German page, it is answered on an English one too.
     answer(client, german_one)
     after = client.get("/api/today", headers={"X-Nexdiary-Language": "en"}).json()["question"]
     assert after["id"] != german_one["id"]
@@ -121,11 +122,11 @@ def test_the_question_of_the_day_is_the_same_in_every_language(client: TestClien
 
 def test_a_note_from_before_the_ids_counts_by_its_words_in_either_language(client: TestClient, account: Account,
                                                                             at: list[datetime]) -> None:
-    german(client)
+    english(client)
     asked = question(client)
     assert asked is not None
-    english = dict(prompts._shipped("en"))[asked["id"]]
-    client.post("/api/notes", json={"id": str(uuid.uuid4()), "text": "alt", "prompt": english})
+    words = dict(prompts._shipped("en"))[asked["id"]]
+    client.post("/api/notes", json={"id": str(uuid.uuid4()), "text": "alt", "prompt": words})
     assert question(client)["id"] != asked["id"]
 
 
@@ -140,9 +141,9 @@ def test_a_question_id_must_be_one(client: TestClient, account: Account, at: lis
 
 
 def test_people_get_their_own_order(client: TestClient, account: Account, at: list[datetime]) -> None:
-    german(client)
+    english(client)
     with person("ben") as ben:
-        german(ben)
+        english(ben)
         mine, his = [], []
         for day in range(1, 8):
             at[0] = datetime(2026, 9, day, 12, 0, tzinfo=UTC)
@@ -152,7 +153,7 @@ def test_people_get_their_own_order(client: TestClient, account: Account, at: li
 
 
 def test_another_question_is_kept_for_the_day_only(client: TestClient, account: Account, at: list[datetime]) -> None:
-    german(client)
+    english(client)
     first = question(client)
     second = client.post("/api/prompts/another").json()["question"]
     assert second and second != first
@@ -171,7 +172,7 @@ def test_another_question_is_kept_for_the_day_only(client: TestClient, account: 
 
 def test_two_tabs_asking_for_another_question_at_once_both_count(client: TestClient, account: Account,
                                                                  at: list[datetime]) -> None:
-    german(client)
+    english(client)
     start = question(client)
     pool = client.get("/api/prompts/pool", params={"date": "2026-10-05"}).json()["questions"]
     barrier = threading.Barrier(2)
@@ -192,7 +193,7 @@ def test_two_tabs_asking_for_another_question_at_once_both_count(client: TestCli
 
 def test_the_answer_becomes_a_note_with_its_question(client: TestClient, account: Account,
                                                      at: list[datetime]) -> None:
-    german(client)
+    english(client)
     asked = question(client)
     note = answer(client, asked, "kastanien mit mia")
     assert note["prompt"] == asked["text"] and note["prompt_id"] == asked["id"]
@@ -206,7 +207,7 @@ def test_the_answer_becomes_a_note_with_its_question(client: TestClient, account
 
 def test_when_every_question_is_answered_there_is_none(client: TestClient, account: Account,
                                                        at: list[datetime]) -> None:
-    german(client)
+    english(client)
     for set_id in ("schoen", "gefuehle", "wuensche", "dank"):
         client.put(f"/api/prompts/sets/{set_id}", json={"on": False})
     add_own(client, "Die eine Frage?")
@@ -263,7 +264,7 @@ def test_two_tabs_adding_questions_at_once_keep_both(client: TestClient, account
 
 
 def test_switched_off_there_is_no_question(client: TestClient, account: Account, at: list[datetime]) -> None:
-    german(client)
+    english(client)
     assert client.put("/api/prompts", json={"on": False}).json()["on"] is False
     assert question(client) is None
     assert client.get("/api/prompts/pool", params={"date": "2026-10-05"}).json() == {"questions": []}
@@ -278,7 +279,7 @@ def test_switched_off_there_is_no_question(client: TestClient, account: Account,
 
 def test_groups_and_own_questions_change_one_at_a_time(client: TestClient, account: Account,
                                                        at: list[datetime]) -> None:
-    german(client)
+    english(client)
     for set_id in ("schoen", "gefuehle", "wuensche"):
         client.put(f"/api/prompts/sets/{set_id}", json={"on": False})
     assert [e["id"] for e in client.get("/api/prompts").json()["sets"] if e["on"]] == ["dank"]
@@ -290,7 +291,7 @@ def test_groups_and_own_questions_change_one_at_a_time(client: TestClient, accou
     assert [entry["text"] for entry in own] == ["Was hat Mia gesagt?", "Wo war ich heute?"]
     assert all(entry["id"].startswith("own.") for entry in own) and own[0]["id"] != own[1]["id"]
     pool = client.get("/api/prompts/pool", params={"date": "2026-10-05"}).json()["questions"]
-    dank = prompts.SETS[3]["de"][1]
+    dank = prompts.SETS[3]["en"][1]
     assert sorted(entry["text"] for entry in pool) == sorted([*dank, "Was hat Mia gesagt?", "Wo war ich heute?"])
     removed = client.delete(f"/api/prompts/own/{own[0]['id']}")
     assert [entry["text"] for entry in removed.json()["own"]] == ["Wo war ich heute?"]
@@ -315,22 +316,22 @@ def test_wrong_choices_are_refused(client: TestClient, account: Account, at: lis
 
 def test_the_own_questions_are_the_own_person_s_only(client: TestClient, account: Account,
                                                      at: list[datetime]) -> None:
-    german(client)
+    english(client)
     add_own(client, "Jules eigene Frage?")
     own_id = client.get("/api/prompts").json()["own"][0]["id"]
     with person("ben") as ben:
-        german(ben)
+        english(ben)
         assert ben.get("/api/prompts").json()["own"] == []
         assert "Jules eigene Frage?" not in [entry["text"] for entry in ben.get(
             "/api/prompts/pool", params={"date": "2026-10-05"}).json()["questions"]]
-        assert text_of(ben) in german_questions()
+        assert text_of(ben) in english_questions()
         ben.delete(f"/api/prompts/own/{own_id}")
     assert own_texts(client) == ["Jules eigene Frage?"]
 
 
 def test_the_sunday_group_has_its_day(client: TestClient, account: Account, at: list[datetime]) -> None:
-    german(client)
-    sunday = set(prompts.SETS[5]["de"][1])
+    english(client)
+    sunday = set(prompts.SETS[5]["en"][1])
     for set_id in ("gefuehle", "wuensche", "dank"):
         client.put(f"/api/prompts/sets/{set_id}", json={"on": False})
     client.put("/api/prompts/sets/rueckblick", json={"on": True})
@@ -346,17 +347,17 @@ def test_the_sunday_group_has_its_day(client: TestClient, account: Account, at: 
 
 def test_the_pool_for_writing_starts_with_the_question_of_the_day(client: TestClient, account: Account,
                                                                   at: list[datetime]) -> None:
-    german(client)
+    english(client)
     pool = client.get("/api/prompts/pool", params={"date": "2026-10-05"}).json()["questions"]
     assert pool[0]["id"] == question(client)["id"]
     assert sorted(entry["text"] for entry in pool) == sorted(text for entry in prompts.SETS[:4]
-                                                            for text in entry["de"][1])
+                                                            for text in entry["en"][1])
     assert client.get("/api/prompts/pool", params={"date": "2030-01-01"}).json()["detail"]["code"] == "date_in_future"
 
 
 def test_a_reminder_can_bring_the_question_of_the_day(client: TestClient, account: Account,
                                                       at: list[datetime]) -> None:
-    german(client)
+    english(client)
     asked = question(client)
     with SessionLocal() as db:
         row = db.get(Account, account.id)
@@ -366,7 +367,7 @@ def test_a_reminder_can_bring_the_question_of_the_day(client: TestClient, accoun
 
 
 def test_the_question_a_note_answers_is_sealed(client: TestClient, account: Account, at: list[datetime]) -> None:
-    german(client)
+    english(client)
     asked = question(client)
     answer(client, asked)
     from app.models import Note
@@ -379,7 +380,7 @@ def test_the_question_a_note_answers_is_sealed(client: TestClient, account: Acco
 def test_answered_is_known_by_the_id_even_when_the_words_changed(client: TestClient, account: Account,
                                                                  at: list[datetime]) -> None:
     """A note keeps which question it answers; words written with another wording of it still count."""
-    german(client)
+    english(client)
     asked = question(client)
     answer(client, {"id": asked["id"], "text": "Eine ältere Fassung der Frage?"})
     assert question(client)["id"] != asked["id"]

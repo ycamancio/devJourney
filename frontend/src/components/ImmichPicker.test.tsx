@@ -1,5 +1,5 @@
 /**
- * "Aus Immich wählen" against a server stand-in: it opens on the whole collection newest first, grouped by month, more
+ * "Choose from Immich" against a server stand-in: it opens on the whole collection newest first, grouped by month, more
  * on a request; a day or a month to jump to is a help on top and the entry's day only a mark; albums are left out (with a
  * word) where the key may not read them; the search sends its word in a body; a photo is copied only when it is tapped,
  * and what goes wrong is said while the dialog stays.
@@ -66,7 +66,7 @@ async function show(day = '2026-10-06'): Promise<void> {
 }
 
 const tiles = () => [...document.querySelectorAll<HTMLButtonElement>('[data-immich-tiles] button:has(img)')]
-const named = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('button, [role=tab]')].find((item) => item.textContent?.trim() === text || item.getAttribute('aria-label') === text)!
+const named = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('button, [role=tab]')].reverse().find((item) => item.textContent?.trim() === text || item.getAttribute('aria-label') === text)!
 const urls = () => calls.map((call) => call.url)
 
 beforeEach(async () => {
@@ -75,7 +75,7 @@ beforeEach(async () => {
   closed = 0
   pick = async (found) => void picked.push(found.id)
   timeline = (page) => (page === 1 ? { photos: [entry(1, '2026-10-05T10:00:00+00:00'), entry(2, '2026-09-20T10:00:00+00:00'), entry(3, '2026-09-02T10:00:00+00:00')], next: 2 } : { photos: [entry(4, '2025-12-24T10:00:00+00:00')], next: null })
-  albums = { available: true, albums: [{ id: id(500), name: 'Sommer', count: 3, cover: id(1) }] }
+  albums = { available: true, albums: [{ id: id(500), name: 'Summer', count: 3, cover: id(1) }] }
   search = () => ({ photos: [entry(70, '2025-06-01T10:00:00+00:00')], next: null, mode: 'smart' })
   serve()
 })
@@ -90,27 +90,27 @@ describe('the whole collection', () => {
   it('opens on the newest photos, grouped by month, with no filter on the day of the entry', async () => {
     await show()
     expect(tiles()).toHaveLength(3)
-    expect([...document.querySelectorAll('[data-immich-tiles] h3')].map((heading) => heading.textContent)).toEqual(['Oktober 2026', 'September 2026'])
+    expect([...document.querySelectorAll('[data-immich-tiles] h3')].map((heading) => heading.textContent)).toEqual(['October 2026', 'September 2026'])
     const first = calls.find((call) => call.url.startsWith('/api/immich/timeline'))!
     expect(first.url).toBe('/api/immich/timeline?page=1')
-    expect(document.body.textContent).toContain('egal wann es aufgenommen wurde')
+    expect(document.body.textContent).toContain('whenever it was taken')
     expect(tiles()[0].querySelector('img')!.getAttribute('src')).toBe(`/api/immich/photos/${id(1)}/thumbnail`)
   })
 
   it('loads the next page when asked, with the photos before it, and stops where there is no more', async () => {
     await show()
-    await act(async () => named('Mehr laden').click())
+    await act(async () => named('Load more').click())
     await idle()
     expect(tiles()).toHaveLength(4)
     expect(urls().filter((url) => url.startsWith('/api/immich/timeline'))).toEqual(['/api/immich/timeline?page=1', '/api/immich/timeline?page=2'])
-    expect([...document.querySelectorAll('[data-immich-tiles] h3')].at(-1)?.textContent).toBe('Dezember 2025')
-    expect(document.body.textContent).not.toContain('Mehr laden')
+    expect([...document.querySelectorAll('[data-immich-tiles] h3')].at(-1)?.textContent).toBe('December 2025')
+    expect(document.body.textContent).not.toContain('Load more')
   })
 
   it('does not show a photo twice when a page repeats one', async () => {
     timeline = (page) => (page === 1 ? { photos: [entry(1, '2026-10-05T10:00:00+00:00')], next: 2 } : { photos: [entry(1, '2026-10-05T10:00:00+00:00'), entry(2, '2026-10-04T10:00:00+00:00')], next: null })
     await show()
-    await act(async () => named('Mehr laden').click())
+    await act(async () => named('Load more').click())
     await idle()
     expect(tiles()).toHaveLength(2)
   })
@@ -130,19 +130,19 @@ describe('the whole collection', () => {
     set(day, '2025-08-03')
     await idle()
     expect(urls().at(-1)).toBe('/api/immich/timeline?page=1&until=2025-08-03')
-    await act(async () => named('Einen Tag später').click())
+    await act(async () => named('One day later').click())
     await idle()
     expect(urls().at(-1)).toBe('/api/immich/timeline?page=1&until=2025-08-04')
-    await act(async () => named('Einen Tag früher').click())
+    await act(async () => named('One day earlier').click())
     await idle()
     expect(urls().at(-1)).toBe('/api/immich/timeline?page=1&until=2025-08-03')
     set(document.querySelector<HTMLInputElement>('input[type=month]')!, '2026-09')
     await idle()
     expect(urls().at(-1)).toBe('/api/immich/timeline?page=1&until=2026-09')
-    await act(async () => named('Zu diesem Tag').click())
+    await act(async () => named('To this day').click())
     await idle()
     expect(urls().at(-1)).toBe('/api/immich/timeline?page=1&until=2026-10-06')
-    await act(async () => named('Zu den neuesten').click())
+    await act(async () => named('To the newest').click())
     await idle()
     expect(urls().at(-1)).toBe('/api/immich/timeline?page=1')
     expect(tiles()).toHaveLength(3)
@@ -151,7 +151,7 @@ describe('the whole collection', () => {
   it('says so when there is nothing', async () => {
     timeline = () => ({ photos: [], next: null })
     await show()
-    expect(document.body.textContent).toContain('Keine Fotos gefunden.')
+    expect(document.body.textContent).toContain('No photos found.')
   })
 
   it('says what went wrong, quietly, and the rest stays', async () => {
@@ -160,8 +160,8 @@ describe('the whole collection', () => {
     }
     vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/api/immich/timeline') ? new Response(JSON.stringify({ detail: { code: 'immich_unreachable', message: 'x' } }), { status: 502, headers: { 'Content-Type': 'application/json' } }) : new Response(JSON.stringify(albums), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
     await show()
-    expect(document.querySelector('[role=alert]')?.textContent).toContain('erreicht dein Immich nicht')
-    expect(named('Suche')).toBeTruthy()
+    expect(document.querySelector('[role=alert]')?.textContent).toContain('The server cannot reach your Immich.')
+    expect(named('Search')).toBeTruthy()
   })
 })
 
@@ -183,7 +183,7 @@ describe('taking a photo', () => {
     await act(async () => tiles()[0].click())
     await idle()
     expect(closed).toBe(0)
-    expect(document.querySelector('[role=alert]')?.textContent).toContain('nexdiary nicht übernehmen')
+    expect(document.querySelector('[role=alert]')?.textContent).toContain('devJourney cannot take this photo.')
     // And it can be tried again.
     pick = async (found) => void picked.push(found.id)
     await act(async () => tiles()[0].click())
@@ -211,30 +211,30 @@ describe('taking a photo', () => {
 describe('albums', () => {
   it('lists the albums and opens one, with a way back', async () => {
     await show()
-    await act(async () => named('Alben').click())
+    await act(async () => named('Albums').click())
     await idle()
-    expect(document.querySelector('[data-immich-albums]')?.textContent).toContain('Sommer')
-    expect(document.querySelector('[data-immich-albums]')?.textContent).toContain('3 Fotos')
+    expect(document.querySelector('[data-immich-albums]')?.textContent).toContain('Summer')
+    expect(document.querySelector('[data-immich-albums]')?.textContent).toContain('3 photos')
     await act(async () => document.querySelector<HTMLButtonElement>('[data-immich-albums] button')!.click())
     await idle()
     expect(urls().at(-1)).toBe(`/api/immich/albums/${id(500)}/photos?page=1`)
     expect(tiles()).toHaveLength(1)
-    await act(async () => named('Alle Alben').click())
+    await act(async () => named('All albums').click())
     expect(document.querySelector('[data-immich-albums]')).toBeTruthy()
   })
 
   it('leaves the albums out, with a word about the permission, where the key may not read them', async () => {
     albums = { available: false, albums: [] }
     await show()
-    expect(named('Alben')).toBeUndefined()
+    expect(named('Albums')).toBeUndefined()
     expect(document.body.textContent).toContain('album.read')
-    expect(named('Alle Fotos')).toBeTruthy()
+    expect(named('All photos')).toBeTruthy()
   })
 })
 
 describe('the search', () => {
   const type = (value: string) => {
-    const field = document.querySelector<HTMLInputElement>('input[aria-label="Suchbegriff"]')!
+    const field = document.querySelector<HTMLInputElement>('input[aria-label="Search term"]')!
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
     act(() => {
       setter.call(field, value)
@@ -244,45 +244,45 @@ describe('the search', () => {
 
   it('sends the word in a body, never in an address, and shows what Immich finds', async () => {
     await show()
-    await act(async () => named('Suche').click())
-    expect(document.body.textContent).toContain('Gib einen Begriff ein')
+    await act(async () => named('Search').click())
+    expect(document.body.textContent).toContain('Type a term and press “Search”.')
     expect(urls().some((url) => url === '/api/immich/search')).toBe(false)
     type('strand')
-    await act(async () => named('Suchen').click())
+    await act(async () => named('Search').click())
     await idle()
     const sent = calls.find((call) => call.url === '/api/immich/search')!
     expect(sent.method).toBe('POST')
     expect(sent.body).toEqual({ q: 'strand', page: 1 })
     expect(urls().some((url) => url.includes('strand'))).toBe(false)
     expect(tiles()).toHaveLength(1)
-    expect(document.body.textContent).toContain('was auf den Fotos zu sehen ist')
+    expect(document.body.textContent).toContain('what can be seen in the photos')
   })
 
   it('tells when Immich has no smart search and when nothing is found', async () => {
     search = () => ({ photos: [], next: null, mode: 'metadata' })
     await show()
-    await act(async () => named('Suche').click())
-    type('nichts')
-    await act(async () => named('Suchen').click())
+    await act(async () => named('Search').click())
+    type('nothing')
+    await act(async () => named('Search').click())
     await idle()
-    expect(document.body.textContent).toContain('Die intelligente Suche ist in Immich nicht eingeschaltet')
-    expect(document.body.textContent).toContain('Dazu gibt es keine Fotos.')
+    expect(document.body.textContent).toContain('Smart search is not switched on in Immich')
+    expect(document.body.textContent).toContain('There are no photos for that.')
   })
 
   it('does not search for nothing', async () => {
     await show()
-    await act(async () => named('Suche').click())
-    expect(named('Suchen').disabled).toBe(true)
+    await act(async () => named('Search').click())
+    expect(named('Search').disabled).toBe(true)
     type('   ')
-    expect(named('Suchen').disabled).toBe(true)
+    expect(named('Search').disabled).toBe(true)
   })
 
   it('says what went wrong with a search', async () => {
     search = () => 502
     await show()
-    await act(async () => named('Suche').click())
+    await act(async () => named('Search').click())
     type('strand')
-    await act(async () => named('Suchen').click())
+    await act(async () => named('Search').click())
     await idle()
     expect(document.querySelector('[role=alert]')).toBeTruthy()
   })

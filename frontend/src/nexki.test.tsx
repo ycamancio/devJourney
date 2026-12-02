@@ -1,8 +1,8 @@
 // Vorlage nexki 0.1.0
 // @vitest-environment jsdom
 /**
- * The parts of the module in the app: Server › KI-Anbieter (cards "KI-Dienst", "Wer KI nutzen darf", "Grenzen") and
- * Mein Konto › KI (cards "KI", "Eigener Zugang", "Was ging hinaus"), built from the ui kit, the module's words in
+ * The parts of the module in the app: Server › KI-Anbieter (cards "AI service", "Who may use AI", "Limits") and
+ * Mein Konto › KI (cards "AI", "Own access", "What went out"), built from the ui kit, the module's words in
  * German, English and French. What each part shows and what it sends: only what changed, the key never shown, a host of
  * the own network never named, a refusal in words. Copied once by bauplaene/ki/tools/sync.py to
  * `frontend/src/nexki.test.tsx`; then the app's file. Fill in the places marked APP. Needs react-dom (in every app).
@@ -82,7 +82,7 @@ const request: AiRequest = async <T,>(path: string, init: { method?: string; bod
   throw new Error(`unexpected ${method} ${path}`)
 }
 
-function show(node: ReactNode, language = 'de'): void {
+function show(node: ReactNode, language = 'en'): void {
   act(() => root.render(<NexuiLanguage language={language}>{node}</NexuiLanguage>))
 }
 
@@ -131,7 +131,7 @@ describe('Server › KI-Anbieter', () => {
     expect(cards).toEqual(['ai-service', 'ai-who', 'ai-limits'])
     const key = find('ki-operator-service-key') as HTMLInputElement
     expect(key.value).toBe('')
-    expect(key.placeholder).toBe(KI_TEXTS.de.service.keyKept)
+    expect(key.placeholder).toBe(KI_TEXTS.en.service.keyKept)
     expect(find('ki-operator-today')?.textContent).toContain('3')
   })
 
@@ -191,7 +191,7 @@ describe('Mein Konto › KI', () => {
     state = { ...freshState(), local: true, to: '' }
     show(<AiAccountArea request={request} app={APP} base={ME} />)
     await settle()
-    expect(find('ki-me-where')?.textContent).toContain(KI_TEXTS.de.me.toLocal)
+    expect(find('ki-me-where')?.textContent).toContain(KI_TEXTS.en.me.toLocal)
   })
 
   it('switches the AI off for me and names the reason', async () => {
@@ -201,7 +201,7 @@ describe('Mein Konto › KI', () => {
     click(find('ki-me-mine'))
     await settle()
     expect(calls.at(-1)).toEqual({ path: ME, method: 'PUT', body: { mine: false } })
-    expect(find('ki-me-state')?.textContent).toContain(KI_TEXTS.de.errors.ai_switched_off)
+    expect(find('ki-me-state')?.textContent).toContain(KI_TEXTS.en.errors.ai_switched_off)
   })
 
   it('the own access only in the way "own"', async () => {
@@ -225,14 +225,14 @@ describe('Mein Konto › KI', () => {
     await settle()
     const table = find('ki-me-events')?.textContent ?? ''
     expect(table).toContain('Umformulieren')
-    expect(table).toContain(KI_TEXTS.de.events.automatic)
-    expect(table).toContain(KI_TEXTS.de.events.failed)
+    expect(table).toContain(KI_TEXTS.en.events.automatic)
+    expect(table).toContain(KI_TEXTS.en.events.failed)
     expect(table).not.toContain('{seconds}')
     click(find('ki-me-event-show'))
     expect(document.body.textContent).toContain('Hello there')
     click(document.querySelector('[data-testid="ki-me-event"] button'))
     click(find('ki-me-events-clear'))
-    const confirm = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes(KI_TEXTS.de.events.clear) && !button.closest('[data-card]'))
+    const confirm = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes(KI_TEXTS.en.events.clear) && !button.closest('[data-card]'))
     click(confirm)
     await settle()
     expect(calls.at(-1)).toEqual({ path: `${ME}/events`, method: 'DELETE', body: undefined })

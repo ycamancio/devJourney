@@ -93,19 +93,19 @@ describe('reading a day', () => {
   it('has the lock button with its edit and cover buttons while the day is open', async () => {
     await entry()
     const labels = [...box.querySelectorAll('a, button')].map((item) => item.textContent?.trim())
-    expect(labels).toContain('Bearbeiten')
-    expect(labels).toContain('Für immer verschließen')
-    expect(labels).toContain('Titelbild ändern')
+    expect(labels).toContain('Edit')
+    expect(labels).toContain('Lock for good')
+    expect(labels).toContain('Change cover')
     expect(box.querySelector('[data-locked-mark]')).toBeNull()
   })
 
   it('asks what locking means, asks for the word, and then shows the day locked', async () => {
     await entry()
-    await act(async () => [...box.querySelectorAll('button')].find((item) => item.textContent?.includes('Für immer verschließen'))!.click())
+    await act(async () => [...box.querySelectorAll('button')].find((item) => item.textContent?.includes('Lock for good'))!.click())
     const dialog = document.querySelector('[role=dialog]')!
-    expect(dialog.textContent).toContain('lässt sich danach nie mehr ändern oder löschen')
-    expect(dialog.textContent).toContain('Zur Bestätigung „verschließen“ eintippen')
-    const confirm = [...dialog.querySelectorAll('button')].find((item) => item.textContent?.includes('Für immer verschließen'))!
+    expect(dialog.textContent).toContain('Afterwards this day can never be changed or deleted again, not by you and not by the operator. Its text, title, tags, values, cover, notes and photos stay exactly as they are now. You can still share it. Only deleting the whole account takes it away.')
+    expect(dialog.textContent).toContain('To confirm, type “lock”')
+    const confirm = [...dialog.querySelectorAll('button')].find((item) => item.textContent?.includes('Lock for good'))!
     expect(confirm.disabled).toBe(true)
     // A click on the confirm button without the word does nothing at all, nor does Enter in the field.
     await act(async () => confirm.click())
@@ -113,7 +113,7 @@ describe('reading a day', () => {
     await act(async () => dialog.querySelector('form')!.requestSubmit())
     expect(calls.some((call) => call.url.endsWith('/lock'))).toBe(false)
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'verschließen')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'lock')
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await act(async () => confirm.click())
@@ -122,24 +122,24 @@ describe('reading a day', () => {
     expect(document.querySelector('[role=dialog]')).toBeNull()
     expect(box.querySelector('[data-locked-mark]')).not.toBeNull()
     const labels = [...box.querySelectorAll('a, button')].map((item) => item.textContent?.trim())
-    expect(labels).not.toContain('Bearbeiten')
-    expect(labels).not.toContain('Titelbild ändern')
-    expect(labels.some((label) => label?.includes('Für immer verschließen') && label !== 'Für immer verschlossen')).toBe(false)
-    expect(box.textContent).toContain('Verschlossen am 7. Oktober 2026')
+    expect(labels).not.toContain('Edit')
+    expect(labels).not.toContain('Change cover')
+    expect(labels.some((label) => label?.includes('Lock for good') && label !== 'Locked for good')).toBe(false)
+    expect(box.textContent).toContain('Locked on October 7, 2026')
     // Sharing stays.
-    expect(labels).toContain('Teilen')
+    expect(labels).toContain('Share')
   })
 
   it('shows a locked day as locked at once: no edit, no cover change, no lock', async () => {
     day = page({ locked: true, locked_at: '2026-10-05T08:00:00+00:00' })
     await entry()
     const labels = [...box.querySelectorAll('a, button')].map((item) => item.textContent?.trim())
-    expect(labels).not.toContain('Bearbeiten')
-    expect(labels).not.toContain('Titelbild ändern')
-    expect(labels).not.toContain('Für immer verschließen')
-    expect(labels).toContain('Teilen')
-    expect(box.textContent).toContain('Für immer verschlossen')
-    expect(box.textContent).toContain('Verschlossen am 5. Oktober 2026')
+    expect(labels).not.toContain('Edit')
+    expect(labels).not.toContain('Change cover')
+    expect(labels).not.toContain('Lock for good')
+    expect(labels).toContain('Share')
+    expect(box.textContent).toContain('Locked for good')
+    expect(box.textContent).toContain('Locked on October 5, 2026')
   })
 
   it('names the lock in English too', async () => {
@@ -160,7 +160,7 @@ describe('the journal', () => {
     )
     const mark = box.querySelector('[data-locked-mark]')!
     expect(mark).not.toBeNull()
-    expect(mark.textContent).toContain('Für immer verschlossen')
+    expect(mark.textContent).toContain('Locked for good')
   })
 })
 
@@ -177,7 +177,7 @@ describe('the accounts of the operator', () => {
     )
     const checked = () => [...document.querySelectorAll<HTMLInputElement>('[data-testid="manage-rights"] input[type=checkbox]')].map((item) => item.checked)
     const open = async (name: string) => {
-      await act(async () => box.querySelector<HTMLButtonElement>(`[aria-label="${name} verwalten"]`)!.click())
+      await act(async () => box.querySelector<HTMLButtonElement>(`[aria-label="Manage ${name}"]`)!.click())
       await idle()
     }
     const close = async () => {
@@ -189,7 +189,7 @@ describe('the accounts of the operator', () => {
     await close()
     await open('ben')
     expect(checked()).toEqual([true, false])
-    expect([...document.querySelectorAll('[data-testid="manage-rights"] label')].map((item) => item.textContent)).toEqual(['KI erlaubt', 'Immich erlaubt'])
+    expect([...document.querySelectorAll('[data-testid="manage-rights"] label')].map((item) => item.textContent)).toEqual(['AI allowed', 'Immich allowed'])
     await act(async () => document.querySelector<HTMLInputElement>('[data-testid="manage-account.rightAi"]')!.click())
     await idle()
     const puts = calls.filter((call) => call.method === 'PUT' && call.url.endsWith('/permissions'))

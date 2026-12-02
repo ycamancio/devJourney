@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 /**
  * Since 1.2.0: the cards "Sign-in providers" and "authentik in one step" (``SignInProviders.tsx``) in the app: built
- * from the ui kit, as nexnotes had them, with the buttons the plan "Einstellungen" names (the grip, small "Edit" and
+ * from the ui kit, as nexnotes had them, with the buttons the plan "Settings" names (the grip, small "Edit" and
  * "Remove", "Add provider") and the app's placeholders. Copied once by bauplaene/oidc/tools/sync.py to
  * ``frontend/src/nexoidc.cards.test.tsx``; then the app's file. Fill in the places marked APP.
  */
@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NexuiLanguage } from './vendor/nexui'
 import { SignInProviders, type OidcAdminCalls, type OidcProviderRow, type Translate } from './vendor/nexoidc/SignInProviders'
 import { AUTHENTIK_STEPS, issuerPlaceholder, oidcVariables } from './vendor/nexoidc/oidc'
-import german from './vendor/nexoidc/oidc.de.json'
+import english from './vendor/nexoidc/oidc.en.json'
 
 // APP: the app's name and where its API lives (nexpaper '/api/v1').
 const APP = 'nexdiary'
@@ -31,7 +31,7 @@ function leaves(tree: Record<string, unknown>, prefix = ''): Record<string, stri
   return found
 }
 
-const WORDS = leaves(german)
+const WORDS = leaves(english)
 const t: Translate = (key, values = {}) => {
   const filled: Record<string, unknown> = { ...oidcVariables(APP), ...values }
   const count = typeof filled.count === 'number' ? filled.count : null
@@ -118,19 +118,19 @@ describe('Sign-in providers and authentik (oidc 1.2.0)', () => {
     const rows = document.querySelectorAll('[data-testid="provider-list"] li')
     expect(rows).toHaveLength(2)
     const grip = rows[0]?.querySelector('button[data-icon="GripVertical"]')
-    expect(grip?.getAttribute('aria-label')).toBe('Pocket ID verschieben: ziehen oder die Pfeiltasten')
-    expect(rows[0]?.textContent).toContain('aktiv')
-    expect(rows[1]?.textContent).toContain('aus')
-    expect(rows[1]?.textContent).toContain('über authentik eingerichtet')
+    expect(grip?.getAttribute('aria-label')).toBe('Move Pocket ID: drag it or use the arrow keys')
+    expect(rows[0]?.textContent).toContain('on')
+    expect(rows[1]?.textContent).toContain('off')
+    expect(rows[1]?.textContent).toContain('set up through authentik')
     for (const [text, kind, icon] of [
-      ['Bearbeiten', 'secondary', 'Pencil'],
-      ['Entfernen', 'danger', 'Trash2'],
+      ['Edit', 'secondary', 'Pencil'],
+      ['Remove', 'danger', 'Trash2'],
     ] as const) {
       const found = buttons(text)
       expect(found).toHaveLength(2)
       for (const entry of found) expect([entry.dataset.kind, entry.dataset.size, entry.dataset.icon]).toEqual([kind, 'sm', icon])
     }
-    const add = buttons('Anbieter hinzufügen')[0]
+    const add = buttons('Add a provider')[0]
     expect([add?.dataset.kind, add?.dataset.size, add?.dataset.icon]).toEqual(['primary', 'md', 'Plus'])
   })
 
@@ -147,23 +147,23 @@ describe('Sign-in providers and authentik (oidc 1.2.0)', () => {
     listed = [provider(1, 'Pocket ID'), provider(2, 'Fremd', { editable: false })]
     await cards()
     expect(document.querySelector('button[data-icon="GripVertical"]')).toBeNull()
-    expect(buttons('Anbieter hinzufügen')).toHaveLength(0)
-    expect(buttons('Bearbeiten')).toHaveLength(1)
+    expect(buttons('Add a provider')).toHaveLength(0)
+    expect(buttons('Edit')).toHaveLength(1)
   })
 
   it('asks before removing, with the number of accounts', async () => {
     await cards()
-    await act(async () => buttons('Entfernen')[0]?.click())
+    await act(async () => buttons('Remove')[0]?.click())
     expect(calls.impact).toHaveBeenCalledWith(1)
-    expect(document.body.textContent).toContain('„Pocket ID“ entfernen? 1 Konto verliert die Verknüpfung')
-    const confirm = buttons('Entfernen').find((entry) => entry.dataset.size === 'md')
+    expect(document.body.textContent).toContain('Remove “Pocket ID”? 1 account loses the link')
+    const confirm = buttons('Remove').find((entry) => entry.dataset.size === 'md')
     await act(async () => confirm?.click())
     expect(calls.remove).toHaveBeenCalledWith(1)
   })
 
   it('the form shows the placeholder of the app and the redirect under its prefix', async () => {
     await cards()
-    await act(async () => buttons('Anbieter hinzufügen')[0]?.click())
+    await act(async () => buttons('Add a provider')[0]?.click())
     const dialog = document.querySelector('[data-testid="provider-dialog"]') as HTMLElement
     const issuer = [...dialog.querySelectorAll('input')].find((entry) => entry.placeholder.startsWith('https://auth.'))
     expect(issuer?.placeholder).toBe(issuerPlaceholder(APP))
@@ -181,7 +181,7 @@ describe('Sign-in providers and authentik (oidc 1.2.0)', () => {
 
   it('names Edit and Remove of each row "<action>: <provider>" (as before 1.2.0, since E37), the words unchanged', async () => {
     await cards()
-    for (const [action, words] of [['oidc.admin.edit', 'Bearbeiten'], ['oidc.admin.remove', 'Entfernen']] as const) {
+    for (const [action, words] of [['oidc.admin.edit', 'Edit'], ['oidc.admin.remove', 'Remove']] as const) {
       const found = buttons(words)
       expect(found.map((entry) => entry.getAttribute('aria-label'))).toEqual([`${t(action)}: Pocket ID`, `${t(action)}: authentik`])
       expect(found[0]?.getAttribute('aria-label')).toBe(`${words}: Pocket ID`)

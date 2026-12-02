@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from ..deps import Account, DbSession
@@ -76,6 +76,12 @@ def journal_page(payload: JournalIn, account: Account, db: DbSession) -> dict[st
     wanted = cleaned[0] if cleaned else None
     return journal.page(db, account.id, vault.dek_for(account.id), before=payload.before or None, limit=payload.limit,
                         tag=wanted, year=payload.year)
+
+
+@router.get("/journal/latest", summary="The own days the most recently created first, for the home page")
+def journal_latest(account: Account, db: DbSession,
+                   limit: int = Query(default=7, ge=1, le=journal.LATEST_MAX)) -> dict[str, Any]:
+    return {"days": journal.latest(db, account.id, vault.dek_for(account.id), limit)}
 
 
 @router.get("/journal/overview", summary="How many own days there are, since when, their tags and the volumes per year")

@@ -256,19 +256,6 @@ export function SharedEntryPage() {
             </div>
           )}
         </div>
-        {day.values && day.values.length > 0 && (
-          <div className="grid grid-cols-2 gap-px border-t border-line bg-line sm:grid-cols-4" aria-label={t('shared.values')}>
-            {day.values.map((value, index) => (
-              <div key={index} className="bg-sheet px-5 py-4">
-                <div className="text-xs font-semibold text-muted">{value.name}</div>
-                <div className="mt-0.5 flex items-baseline gap-1">
-                  <span className="font-display text-2xl font-semibold text-accent">{value.value}</span>
-                  <span className="text-sm text-muted">/10</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
         {day.notes && day.notes.length > 0 && (
           <div className="border-t border-line px-6 py-4 sm:px-12">
             <p className="text-sm font-semibold text-muted">{t('shared.notes')}</p>

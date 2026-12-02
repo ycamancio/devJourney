@@ -125,7 +125,7 @@ def begin(request: Request, response: Response, account: Account, db: DbSession,
     typed = payload.password if payload else ""
     confirmed = session_of(request).stage == STAGE_SETUP or confirmed_without_password(request, row)
     try:
-        token, options = passkeys.begin_register(KontenStore(db), row.id, _party(request, db), app_name="nexdiary",
+        token, options = passkeys.begin_register(KontenStore(db), row.id, _party(request, db), app_name="devJourney",
                                                  password=typed, actor_confirmed=confirmed or not typed)
     except nexkonten.AccountError as exc:
         raise fail(exc) from exc

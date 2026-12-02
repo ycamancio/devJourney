@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { ApiError, diaryApi, photosApi, promptsApi, type Attachment, type Night, type Note, type Photo, type Question, type TodayData } from '../api/client'
+import { ApiError, diaryApi, photosApi, promptsApi, type Attachment, type EntryMeta, type Night, type Note, type Photo, type Question, type TodayData } from '../api/client'
 import { newId } from '../lib/ids'
 import { uploadPhoto } from '../lib/upload'
 import { withAttachment } from './attachments'
@@ -143,25 +143,25 @@ export function useToday() {
     return !(night.active && night.choice === null && !(await askNight()))
   }, [load, askNight])
 
-  const addNote = useCallback(async (text: string, photoId: string | null = null, prompt: Question | null = null): Promise<boolean> => {
+  const addNote = useCallback(async (text: string, photoId: string | null = null, prompt: Question | null = null, meta?: EntryMeta): Promise<boolean> => {
     const clean = cleanNote(text)
     if ((!clean && !photoId) || sending.current) return false
     if (!(await dayChosen())) return false
     if (sending.current) return false
     sending.current = true
     try {
-      const sent = `${clean}|${photoId ?? ''}|${prompt?.id ?? ''}`
+      const sent = `${clean}|${photoId ?? ''}|${prompt?.id ?? ''}|${meta?.kind ?? ''}|${meta?.reference ?? ''}`
       if (draftText.current !== null && draftText.current !== sent) draftId.current = newId()
       draftText.current = sent
       let note: Note
       try {
         // No date: the server keeps it on its own "today", which may have moved on since the page was loaded.
-        note = await diaryApi.addNote(draftId.current, clean, undefined, photoId, prompt)
+        note = await diaryApi.addNote(draftId.current, clean, undefined, photoId, prompt, meta)
       } catch (error) {
         // The id holds another text already: this text is a note of its own.
         if (!(error instanceof ApiError && error.code === 'note_id_taken')) throw error
         draftId.current = newId()
-        note = await diaryApi.addNote(draftId.current, clean, undefined, photoId, prompt)
+        note = await diaryApi.addNote(draftId.current, clean, undefined, photoId, prompt, meta)
       }
       if (note.text !== clean) {
         setProblem('note_id_taken')
@@ -183,9 +183,9 @@ export function useToday() {
     }
   }, [load, dayChosen])
 
-  const changeNote = useCallback(async (id: string, text: string) => {
+  const changeNote = useCallback(async (id: string, text: string, meta?: EntryMeta) => {
     try {
-      const note = await diaryApi.changeNote(id, text)
+      const note = await diaryApi.changeNote(id, text, meta)
       setData((current) => (current ? { ...current, notes: current.notes.map((item) => (item.id === id ? note : item)) } : current))
       setProblem(null)
     } catch (error) {

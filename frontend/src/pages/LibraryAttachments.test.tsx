@@ -1,5 +1,5 @@
 /**
- * "Meine Fotos" with its second tab: the storage split by kind, the tabs "Fotos · n" and "Anhänge · n" (the tab in the
+ * "My photos" with its second tab: the storage split by kind, the tabs "Photos · n" and "Attachments · n" (the tab in the
  * address), the chips of the kinds, newest or largest first, the short date linked to the day, the next page, and
  * deleting (asked first, the storage line follows).
  */
@@ -109,11 +109,11 @@ describe('the storage', () => {
   it('splits the space into photos, videos, and recordings with PDFs', async () => {
     await show('/fotos')
     const card = box.querySelector('[data-testid="storage"]')!
-    expect(card.textContent).toContain('Speicher')
-    expect(card.textContent).toContain('1,3 GB von 5 GB')
-    expect(card.querySelector('[data-storage-parts]')!.textContent).toBe(' Fotos 700 MB Videos 500 MB Aufnahmen und PDFs 88 MB')
+    expect(card.textContent).toContain('Storage')
+    expect(card.textContent).toContain('1.3 GB of 5 GB')
+    expect(card.querySelector('[data-storage-parts]')!.textContent).toBe(' Photos 700 MB Videos 500 MB Recordings and PDFs 88 MB')
     const bar = card.querySelector('[role="img"]')!
-    expect(bar.getAttribute('aria-label')).toBe('25 Prozent deines Platzes belegt')
+    expect(bar.getAttribute('aria-label')).toBe('25 percent of your space used')
     expect([...bar.children].map((part) => (part as HTMLElement).style.width)).toEqual([`${(700 / 5120) * 100}%`, `${(500 / 5120) * 100}%`, `${(88 / 5120) * 100}%`])
   })
 })
@@ -121,7 +121,7 @@ describe('the storage', () => {
 describe('the tabs', () => {
   it('count the photos and the attachments, start on the photos and keep the tab in the address', async () => {
     await show('/fotos')
-    expect(tabs()).toEqual(['Fotos · 12', 'Anhänge · 4'])
+    expect(tabs()).toEqual(['Photos · 12', 'Attachments · 4'])
     expect(box.querySelector('[data-attachment-library]')).toBeNull()
     expect(library()).toHaveLength(0)
     await act(async () => (box.querySelectorAll('[role="tab"]')[1] as HTMLElement).click())
@@ -135,7 +135,7 @@ describe('the tabs', () => {
 
   it('opens on the attachments from the address', async () => {
     await show('/fotos?tab=anhaenge')
-    expect(box.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('Anhänge · 4')
+    expect(box.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('Attachments · 4')
     expect(rows()).toEqual(['Mia am Steg', 'Lied im Auto', 'Wochenmarkt'])
   })
 })
@@ -144,7 +144,7 @@ describe('the list of attachments', () => {
   it('says kind, length, HEVC and the short date linked to the day, and the size but not for a link', async () => {
     await show('/fotos?tab=anhaenge')
     const video = box.querySelector(`li[data-attachment="${hex(1)}"]`)!
-    expect(video.textContent).toContain('Video · 0:48 · HEVC · 4. Okt. 2026')
+    expect(video.textContent).toContain('Video · 0:48 · HEVC · Oct 4, 2026')
     expect(video.querySelector('a')!.getAttribute('href')).toBe('/tag/2026-10-04')
     expect(video.textContent).toContain('1 MB')
     const link = box.querySelector(`li[data-attachment="${hex(3)}"]`)!
@@ -154,7 +154,7 @@ describe('the list of attachments', () => {
   it('filters by kind with the chips, sorts by size, and loads the next page', async () => {
     await show('/fotos?tab=anhaenge')
     const chips = [...box.querySelectorAll('[data-kind-filter] button')]
-    expect(chips.map((chip) => chip.textContent)).toEqual(['Alle', 'Videos', 'Aufnahmen', 'PDFs', 'Links'])
+    expect(chips.map((chip) => chip.textContent)).toEqual(['All', 'Videos', 'Recordings', 'PDFs', 'Links'])
     expect(box.querySelector('[data-kind-filter]')!.className).toContain('overflow-x-auto')
     expect(library()[0].get('order')).toBe('new')
     expect(library()[0].get('kind')).toBeNull()
@@ -165,26 +165,26 @@ describe('the list of attachments', () => {
     expect(rows()).toEqual(['Lied im Auto'])
     await act(async () => (chips[0] as HTMLElement).click())
     await idle()
-    await act(async () => button('Größte')!.click())
+    await act(async () => button('Largest')!.click())
     await idle()
     expect(library().at(-1)!.get('order')).toBe('size')
-    await act(async () => button('Mehr laden')!.click())
+    await act(async () => button('Load more')!.click())
     await idle()
     expect(library().at(-1)!.get('before')).toBe('cursor-1')
     expect(rows()).toEqual(['Mia am Steg', 'Lied im Auto', 'Wochenmarkt', 'Elternbrief.pdf'])
-    expect(button('Mehr laden')).toBeUndefined()
+    expect(button('Load more')).toBeUndefined()
   })
 
   it('deletes after asking, and the storage line follows', async () => {
     await show('/fotos?tab=anhaenge')
-    await act(async () => button('Anhang löschen: Lied im Auto')!.click())
-    expect(document.body.textContent).toContain('„Lied im Auto“ verschwindet von diesem Tag und aus deinem Speicher.')
+    await act(async () => button('Delete attachment: Lied im Auto')!.click())
+    expect(document.body.textContent).toContain('“Lied im Auto” leaves this day and your storage.')
     storage = { ...storage, attachments: 3 }
     await act(async () => (document.querySelector('[data-remove-confirm]') as HTMLElement).click())
     await idle()
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([`/api/attachments/${hex(2)}`])
     expect(rows()).toEqual(['Mia am Steg', 'Wochenmarkt'])
-    await eventually(() => expect(tabs()).toEqual(['Fotos · 12', 'Anhänge · 3']))
+    await eventually(() => expect(tabs()).toEqual(['Photos · 12', 'Attachments · 3']))
   })
 
   it('says so when there is nothing', async () => {
@@ -198,6 +198,6 @@ describe('the list of attachments', () => {
       }),
     )
     await show('/fotos?tab=anhaenge')
-    expect(box.querySelector('[data-library-empty]')!.textContent).toBe('Hier ist noch nichts. Anhänge legst du an einem Tag dazu.')
+    expect(box.querySelector('[data-library-empty]')!.textContent).toBe('Nothing here yet. You add attachments on a day.')
   })
 })

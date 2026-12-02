@@ -30,7 +30,6 @@ function serve(): void {
       if (method !== 'GET' && !client) return json({ detail: { code: 'client_required', message: 'x' } }, 400)
       if (url === '/api/locales') {
         return json([
-          { code: 'de', name: 'Deutsch', keys: 0, built_in: true, own: false },
           { code: 'en', name: 'English', keys: 0, built_in: true, own: false },
           ...Object.entries(files).map(([code, name]) => ({ code, name, keys: 1, built_in: false, own: true })),
         ])
@@ -50,7 +49,7 @@ function serve(): void {
 }
 
 beforeEach(async () => {
-  await changeLanguage('de', false)
+  await changeLanguage('en', false)
   files = {}
   calls = []
   serve()
@@ -59,7 +58,7 @@ beforeEach(async () => {
   box = document.createElement('div')
   document.body.appendChild(box)
   root = createRoot(box)
-  await act(async () => root.render(<NexuiLanguage language="de"><LanguagesArea /></NexuiLanguage>))
+  await act(async () => root.render(<NexuiLanguage language="en"><LanguagesArea /></NexuiLanguage>))
   await act(async () => await new Promise((resolve) => setTimeout(resolve, 0)))
 })
 
@@ -72,9 +71,9 @@ afterEach(() => {
 
 it('is the module card at nexdiary routes, and an upload reaches the language menu at once', async () => {
   const card = box.querySelector('[data-card="languages"]')!
-  expect(card.textContent).toContain('Deutsch und Englisch sind eingebaut.')
+  expect(card.textContent).toContain('English is built in.')
   expect([calls[0]?.url, calls[0]?.method, calls[0]?.client?.startsWith('tab-')]).toEqual(['/api/locales', 'GET', true])
-  expect((await languageOptions()).map((option) => option.code)).toEqual(['de', 'en'])
+  expect((await languageOptions()).map((option) => option.code)).toEqual(['en'])
   const code = box.querySelector<HTMLInputElement>('[data-testid="language-code"]')!
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(code, 'nl')
@@ -89,7 +88,7 @@ it('is the module card at nexdiary routes, and an upload reaches the language me
   const put = calls.find((call) => call.method === 'PUT')!
   expect([put.url, put.client?.startsWith('tab-')]).toEqual(['/api/locales/nl', true])
   expect(box.querySelector('[data-testid="languages-problem"]')).toBeNull()
-  expect((await languageOptions()).map((option) => option.code)).toEqual(['de', 'en', 'nl'])
+  expect((await languageOptions()).map((option) => option.code)).toEqual(['en', 'nl'])
 })
 
 it('makes the template from nexdiary English texts', () => {
@@ -100,7 +99,7 @@ it('makes the template from nexdiary English texts', () => {
 it('removes a language through nexdiary\'s way too, after asking', async () => {
   files = { nl: 'Nederlands' }
   own.forget()
-  await act(async () => root.render(<NexuiLanguage language="de"><LanguagesArea key="again" /></NexuiLanguage>))
+  await act(async () => root.render(<NexuiLanguage language="en"><LanguagesArea key="again" /></NexuiLanguage>))
   await act(async () => await new Promise((resolve) => setTimeout(resolve, 0)))
   await act(async () => box.querySelector<HTMLButtonElement>('[data-testid="language-nl"] button')!.click())
   const confirm = document.querySelector<HTMLButtonElement>('[data-testid="language-remove-dialog"] button[type="submit"]')!

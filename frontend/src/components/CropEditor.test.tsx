@@ -1,7 +1,7 @@
 /**
  * Choosing the part of a photo that shows: the cover moved with a finger, two fingers, the wheel, the slider and the
- * keyboard, a photo of the text cut freely or in a shape and turned; "Fertig" hands over whole numbers, "Abbrechen"
- * nothing, "Zurücksetzen" the whole photo again.
+ * keyboard, a photo of the text cut freely or in a shape and turned; "Done" hands over whole numbers, "Cancel"
+ * nothing, "Reset" the whole photo again.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -78,7 +78,7 @@ describe('the cut of the cover', () => {
     expect(frame.style.aspectRatio).toBe('2 / 1')
     expect(img.getAttribute('src')).toBe('/api/photos/p/preview')
     expect([img.style.objectPosition, img.style.transform, img.style.transformOrigin]).toEqual(['25% 70%', 'scale(1.5)', '25% 70%'])
-    expect(document.querySelector('[role=dialog]')?.getAttribute('aria-label')).toBe('Ausschnitt des Titelbilds')
+    expect(document.querySelector('[role=dialog]')?.getAttribute('aria-label')).toBe('Framing of the cover')
   })
 
   it('moves the photo with a finger, never beyond its edge', () => {
@@ -87,12 +87,12 @@ describe('the cut of the cover', () => {
     pointer(frame, 'pointermove', 1, 200, 150)
     pointer(frame, 'pointerup', 1, 200, 150)
     // Down by 50 of the 200 that are hidden: the frame holds on a quarter down; across nothing can move.
-    act(() => button('Fertig').click())
+    act(() => button('Done').click())
     expect(done).toHaveBeenLastCalledWith({ x: 500, y: 250, zoom: 100 })
     pointer(frame, 'pointerdown', 2, 200, 100)
     pointer(frame, 'pointermove', 2, 50, -400)
     pointer(frame, 'pointerup', 2, 50, -400)
-    act(() => button('Fertig').click())
+    act(() => button('Done').click())
     expect(done).toHaveBeenLastCalledWith({ x: 500, y: 1000, zoom: 100 })
   })
 
@@ -103,7 +103,7 @@ describe('the cut of the cover', () => {
     pointer(frame, 'pointermove', 2, 350, 100)
     pointer(frame, 'pointerup', 1, 150, 100)
     pointer(frame, 'pointerup', 2, 350, 100)
-    act(() => button('Fertig').click())
+    act(() => button('Done').click())
     const crop = done.mock.lastCall![0] as CoverCrop
     // Twice as far apart: twice the zoom; the middle moved right by 50, so did the photo.
     expect(crop.zoom).toBe(200)
@@ -129,7 +129,7 @@ describe('the cut of the cover', () => {
     key(frame, '+')
     key(frame, 'ArrowRight')
     key(frame, 'ArrowDown', true)
-    act(() => button('Fertig').click())
+    act(() => button('Done').click())
     const crop = done.mock.lastCall![0] as CoverCrop
     expect(crop.zoom).toBe(330)
     // To the right and down: the photo follows, the point held moves up and to the left.
@@ -141,23 +141,23 @@ describe('the cut of the cover', () => {
   it('stops at its limits', () => {
     const { frame, done } = open()
     for (let index = 0; index < 30; index++) key(frame, '+')
-    act(() => button('Fertig').click())
+    act(() => button('Done').click())
     expect(done.mock.lastCall![0].zoom).toBe(400)
     for (let index = 0; index < 30; index++) key(frame, '-')
-    act(() => button('Fertig').click())
+    act(() => button('Done').click())
     // Back at just filling the frame and in the middle: no cut at all.
     expect(done).toHaveBeenLastCalledWith(null)
   })
 
   it('takes the cut back on "Zurücksetzen" and hands nothing over on "Abbrechen"', () => {
     const { done, closed, img } = open({ x: 100, y: 100, zoom: 300 })
-    act(() => button('Zurücksetzen').click())
+    act(() => button('Reset').click())
     expect(img.style.transform).toBe('')
     expect(img.style.objectPosition).toBe('50% 50%')
-    act(() => button('Abbrechen').click())
+    act(() => button('Cancel').click())
     expect(closed).toHaveBeenCalled()
     expect(done).not.toHaveBeenCalled()
-    act(() => button('Fertig').click())
+    act(() => button('Done').click())
     expect(done).toHaveBeenLastCalledWith(null)
   })
 
@@ -170,22 +170,22 @@ describe('the cut of the cover', () => {
     pointer(frame, 'pointerdown', 1, 200, 100)
     pointer(frame, 'pointermove', 1, 200, 150)
     pointer(frame, 'pointerup', 1, 200, 150)
-    act(() => button('Fertig').click())
+    act(() => button('Done').click())
     expect(done).toHaveBeenLastCalledWith(null)
     loadInto(frame.querySelector('img')!, 800, 800)
     pointer(frame, 'pointerdown', 1, 200, 100)
     pointer(frame, 'pointermove', 1, 200, 150)
     pointer(frame, 'pointerup', 1, 200, 150)
-    act(() => button('Fertig').click())
+    act(() => button('Done').click())
     expect(done).toHaveBeenLastCalledWith({ x: 500, y: 250, zoom: 100 })
   })
 
   it('reaches every part with Tab: the photo, the slider, the buttons', () => {
     const { frame } = open()
     expect(frame.tabIndex).toBe(0)
-    expect(frame.getAttribute('aria-label')).toBe('Foto im Ausschnitt verschieben')
-    expect(document.getElementById(frame.getAttribute('aria-describedby')!)?.textContent).toContain('Pfeiltasten')
-    for (const name of ['Zurücksetzen', 'Abbrechen', 'Fertig']) expect(button(name)).toBeTruthy()
+    expect(frame.getAttribute('aria-label')).toBe('Move the photo in the frame')
+    expect(document.getElementById(frame.getAttribute('aria-describedby')!)?.textContent).toContain('Drag the photo into place and zoom with the slider, two fingers or the mouse wheel. With the keyboard, the arrow keys move it and plus and minus zoom.')
+    for (const name of ['Reset', 'Cancel', 'Done']) expect(button(name)).toBeTruthy()
   })
 })
 
@@ -202,7 +202,7 @@ describe('the cut of a photo in the text', () => {
     return { out, stage, cut, corner, done, closed }
   }
   const finish = (done: ReturnType<typeof vi.fn>) => {
-    act(() => button('Fertig').click())
+    act(() => button('Done').click())
     return done.mock.lastCall![0] as TextCut
   }
 
@@ -232,8 +232,8 @@ describe('the cut of a photo in the text', () => {
 
   it('offers the shapes, the original and 1:1 included, and keeps to the one chosen', () => {
     const { corner, done } = open()
-    const shapes = [...document.querySelectorAll('[role=group][aria-label="Seitenverhältnis"] button')].map((item) => item.textContent?.trim())
-    expect(shapes.slice(0, 6)).toEqual(['Frei', 'Original', '4:3', '3:2', '16:9', '1:1'])
+    const shapes = [...document.querySelectorAll('[role=group][aria-label="Aspect ratio"] button')].map((item) => item.textContent?.trim())
+    expect(shapes.slice(0, 6)).toEqual(['Free', 'Original', '4:3', '3:2', '16:9', '1:1'])
     act(() => button('1:1').click())
     expect(button('1:1').getAttribute('aria-pressed')).toBe('true')
     // A square of the 400 by 300 photo: 300 by 300 pixels, in the middle.
@@ -241,7 +241,7 @@ describe('the cut of a photo in the text', () => {
     act(() => button('16:9').click())
     expect(finish(done)).toEqual({ crop: { x: 0, y: 125, w: 1000, h: 750 }, rot: 0 })
     // Upright, the same shape stands on its short side.
-    act(() => button('Hochformat').click())
+    act(() => button('Portrait').click())
     const upright = finish(done).crop!
     expect((upright.w * 400) / (upright.h * 300)).toBeCloseTo(9 / 16, 1)
     // A corner pulled keeps the shape.
@@ -255,10 +255,10 @@ describe('the cut of a photo in the text', () => {
 
   it('turns in quarter turns and keeps the same part of the photo', () => {
     const { done, out } = open({ crop: { x: 100, y: 200, w: 300, h: 400 }, rot: 0 })
-    act(() => button('Drehen').click())
+    act(() => button('Rotate').click())
     expect(out.querySelector<HTMLImageElement>('[data-text-crop-stage] img')!.style.transform).toBe('translate(-50%, -50%) rotate(90deg)')
     expect(finish(done)).toEqual({ crop: { x: 400, y: 100, w: 400, h: 300 }, rot: 90 })
-    for (let turn = 0; turn < 3; turn++) act(() => button('Drehen').click())
+    for (let turn = 0; turn < 3; turn++) act(() => button('Rotate').click())
     expect(finish(done)).toEqual({ crop: { x: 100, y: 200, w: 300, h: 400 }, rot: 0 })
   })
 
@@ -279,10 +279,10 @@ describe('the cut of a photo in the text', () => {
 
   it('takes everything back on "Zurücksetzen" and hands nothing over on "Abbrechen"', () => {
     const { done, closed } = open({ crop: { x: 100, y: 100, w: 500, h: 500 }, rot: 270 })
-    act(() => button('Zurücksetzen').click())
+    act(() => button('Reset').click())
     expect(finish(done)).toEqual({ crop: null, rot: 0 })
     done.mockClear()
-    act(() => button('Abbrechen').click())
+    act(() => button('Cancel').click())
     expect(closed).toHaveBeenCalled()
     expect(done).not.toHaveBeenCalled()
   })
@@ -291,8 +291,8 @@ describe('the cut of a photo in the text', () => {
     const done = vi.fn()
     const out = show(<TextCropDialog src="/x" value={{ crop: null, rot: 90 }} onDone={done} onClose={() => undefined} />)
     expect(out.querySelector('[data-text-crop-stage]')).toBeNull()
-    expect(document.body.textContent).toContain('Das Foto wird geladen.')
-    expect(button('Fertig').disabled).toBe(true)
+    expect(document.body.textContent).toContain('Loading the photo.')
+    expect(button('Done').disabled).toBe(true)
     loadInto(out.querySelector('img')!, 300, 400)
     expect(out.querySelector('[data-text-crop-stage]')).not.toBeNull()
     expect(finish(done)).toEqual({ crop: null, rot: 90 })

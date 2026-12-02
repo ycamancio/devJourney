@@ -46,7 +46,7 @@ describe('flatten', () => {
   it('keeps what the bar offers as it is', () => {
     const page = root(
       paragraph({ type: 'emphasis', children: [text('kursiv')] }, { type: 'break' }, text('weiter')),
-      { type: 'blockquote', children: [paragraph(text('Zitat'))] },
+      { type: 'blockquote', children: [paragraph(text('Quote'))] },
       { type: 'list', ordered: false, children: [{ type: 'listItem', children: [paragraph(text('eins'))] }] },
     )
     expect(flatten(page)).toEqual(page)

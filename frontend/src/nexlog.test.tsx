@@ -16,7 +16,7 @@ import { LOG_TEXTS, type LogLine, type LogMode, type LogRequest } from './vendor
 
 // APP: where the app mounts the routes (nexpaper '/api/v1/logs'), and its word for what it keeps (German).
 const BASE = '/api/logs'
-const THINGS = 'Einträge'
+const THINGS = 'entries'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -56,7 +56,7 @@ const request: LogRequest = async <T,>(path: string, init: { method?: string; qu
   return ALL.slice(offset, offset + Number(init.query?.limit)) as T
 }
 
-function show(language = 'de', words: { things: string; thingsDative?: string } = { things: THINGS }): void {
+function show(language = 'en', words: { things: string; thingsDative?: string } = { things: THINGS }): void {
   act(() =>
     root.render(
       <NexuiLanguage language={language}>
@@ -109,35 +109,35 @@ describe('the card Log', () => {
     await wait()
     const card = find('[data-card="log"]')
     expect(card.querySelector('h2')!.textContent).toBe('Log')
-    expect(card.textContent).toContain(`Nie Inhalte von ${THINGS}, Passwörter oder Schlüssel.`)
+    expect(card.textContent).toContain(`Never the content of ${THINGS}, passwords or keys.`)
     const levels = find('[data-testid="log-levels"]')
     expect(levels.getAttribute('role')).toBe('radiogroup')
-    expect([...levels.querySelectorAll('[role="radio"]')].map((item) => item.textContent)).toEqual(['Alle', 'INFO', 'WARNING', 'ERROR'])
-    expect(card.textContent).toContain('Ein Filter zeigt immer auch die höheren Stufen')
-    expect(find<HTMLInputElement>('[data-testid="log-search"]').placeholder).toBe('Im Text suchen …')
+    expect([...levels.querySelectorAll('[role="radio"]')].map((item) => item.textContent)).toEqual(['All', 'INFO', 'WARNING', 'ERROR'])
+    expect(card.textContent).toContain('A filter always shows the higher levels too')
+    expect(find<HTMLInputElement>('[data-testid="log-search"]').placeholder).toBe('Search in the text …')
     const download = find('[data-testid="log-download"]')
     expect([download.getAttribute('data-kind'), download.getAttribute('data-icon'), download.getAttribute('href')]).toEqual(['secondary', 'Download', `${BASE}/download`])
-    expect(download.textContent).toBe('Herunterladen')
+    expect(download.textContent).toBe('Download')
     const refresh = find('[data-testid="log-refresh"]')
     expect([refresh.getAttribute('data-kind'), refresh.getAttribute('data-size'), refresh.getAttribute('data-icon'), refresh.textContent]).toEqual([
       'secondary',
       'md',
       'RefreshCw',
-      'Aktualisieren',
+      'Refresh',
     ])
     const buttons = [...find('[data-testid="log-bar"]').querySelectorAll('[data-kind]')].map((button) => button.getAttribute('data-testid'))
     expect(buttons).toEqual(['log-refresh', 'log-download', 'log-clear'])
     const clear = find('[data-testid="log-clear"]')
-    expect([clear.getAttribute('data-kind'), clear.getAttribute('data-icon'), clear.textContent]).toEqual(['danger', 'Trash2', 'Protokoll leeren'])
+    expect([clear.getAttribute('data-kind'), clear.getAttribute('data-icon'), clear.textContent]).toEqual(['danger', 'Trash2', 'Clear log'])
     const detail = find<HTMLSelectElement>('[data-testid="log-mode"]')
-    expect([...detail.options].map((option) => option.textContent)).toEqual(['Ruhig', 'Normal', 'Ausführlich (1 Stunde)', 'Alles (1 Stunde)'])
+    expect([...detail.options].map((option) => option.textContent)).toEqual(['Quiet', 'Normal', 'Detailed (1 hour)', 'Everything (1 hour)'])
   })
 
   it('is a table of time, level, source, request and account, message, newest first; WARNING and ERROR stand out', async () => {
     show()
     await wait()
     const table = find('[data-testid="log-table"] table')
-    expect([...table.querySelectorAll('th')].map((cell) => cell.textContent)).toEqual(['Zeit', 'Stufe', 'Quelle', 'Anfrage / Konto', 'Meldung'])
+    expect([...table.querySelectorAll('th')].map((cell) => cell.textContent)).toEqual(['Time', 'Level', 'Source', 'Request / account', 'Message'])
     const rows = [...table.querySelectorAll<HTMLElement>('tr[data-testid="log-row"]')]
     expect(rows).toHaveLength(200)
     expect(rows[0]!.dataset.level).toBe('ERROR')
@@ -173,7 +173,7 @@ describe('the card Log', () => {
     type(search, '')
     await wait()
     const more = find('[data-testid="log-more"]')
-    expect([more.getAttribute('data-kind'), more.textContent]).toEqual(['secondary', 'Ältere laden'])
+    expect([more.getAttribute('data-kind'), more.textContent]).toEqual(['secondary', 'Load older'])
     await act(async () => (more as HTMLButtonElement).click())
     await wait(20)
     expect(last(BASE).query.offset).toBe(200)
@@ -191,7 +191,7 @@ describe('the card Log', () => {
     })
     await wait(20)
     expect(last(`${BASE}/level`)).toMatchObject({ method: 'PUT', body: { mode: 'detailed', minutes: 60 } })
-    expect(box.textContent).toMatch(/Um .+ zurück auf normal\./)
+    expect(box.textContent).toMatch(/Back to normal at .+\./)
     await act(async () => {
       detail.value = 'quiet'
       detail.dispatchEvent(new Event('change', { bubbles: true }))
@@ -206,7 +206,7 @@ describe('the card Log', () => {
     show()
     await wait()
     expect(find<HTMLSelectElement>('[data-testid="log-mode"]').disabled).toBe(true)
-    expect(box.textContent).toContain('Die Stufe steht in NEXAPP_LOG_LEVEL und lässt sich hier nicht ändern.')
+    expect(box.textContent).toContain('The level is set in NEXAPP_LOG_LEVEL and cannot be changed here.')
   })
 
   it('loads the newest lines and the level again on "Refresh", with the filters as they are', async () => {
@@ -229,23 +229,23 @@ describe('the card Log', () => {
     await wait()
     await act(async () => find<HTMLButtonElement>('[data-testid="log-clear"]').click())
     const dialog = find('[role="dialog"]')
-    expect(dialog.textContent).toContain('Jede Zeile geht. Neue kommen wie bisher.')
+    expect(dialog.textContent).toContain('Every line is removed. New ones come as before.')
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
     const confirm = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!
-    expect([confirm.getAttribute('data-kind'), confirm.getAttribute('data-icon'), confirm.textContent]).toEqual(['danger', 'Trash2', 'Protokoll leeren'])
-    expect([...dialog.querySelectorAll('button')].map((button) => button.textContent)).toContain('Abbrechen')
+    expect([confirm.getAttribute('data-kind'), confirm.getAttribute('data-icon'), confirm.textContent]).toEqual(['danger', 'Trash2', 'Clear log'])
+    expect([...dialog.querySelectorAll('button')].map((button) => button.textContent)).toContain('Cancel')
     await act(async () => confirm.click())
     await wait(20)
     expect(last(BASE).method).toBe('DELETE')
     expect(box.querySelector('[role="dialog"]')).toBeNull()
-    expect(box.textContent).toContain('Nichts im Log.')
+    expect(box.textContent).toContain('Nothing in the log.')
   })
 
   it('says when the server does not answer', async () => {
     failing = true
     show()
     await wait()
-    expect(find('[data-testid="log-problem"]').textContent).toBe('Das ging gerade nicht. Gleich noch einmal versuchen.')
+    expect(find('[data-testid="log-problem"]').textContent).toBe('That did not work just now. Try again in a moment.')
   })
 
   it("speaks English and French in the kit's language", async () => {

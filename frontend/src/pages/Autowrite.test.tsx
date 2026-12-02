@@ -11,7 +11,6 @@ import { MemoryRouter } from 'react-router-dom'
 import type { Me } from '../api/client'
 import '../i18n'
 import { changeLanguage } from '../i18n'
-import { AutoDraftCard, CatchUpCard } from '../components/CatchUp'
 import { AccountArea, AutoWrite } from './AccountPage'
 import { AutoAllowedCard } from './settings/KiAreas'
 import { idle } from '../test/wait'
@@ -42,7 +41,7 @@ vi.mock('../state/auth', () => ({
 
 const baseMe = (profile: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) =>
   ({
-    id: 1, name: 'jule', display_name: 'Jule', role: 'member', sign_in: 'password', email: '', language: 'de', two_factor: true,
+    id: 1, name: 'jule', display_name: 'Jule', role: 'member', sign_in: 'password', email: '', language: 'en', two_factor: true,
     totp: true, passkeys: 0, two_factor_recovery_left: 8, avatar: null, version: '0.1.0', whats_new_seen: '', ai_allowed: true,
     profile: { mode: 'system', layout: 'page', quick_start: true, journal: 'blog', timezone: 'Europe/Berlin', timezone_source: 'browser', ai: true, ...profile },
     ...extra,
@@ -133,10 +132,10 @@ describe('the switch of the person', () => {
     await mount(<Harness to="api.example.com" />)
     await act(async () => toggle().click())
     const dialog = document.querySelector('[role=dialog]')!
-    expect(dialog.textContent).toContain('Deine Notizen gehen dann jeden Morgen ohne Knopfdruck an api.example.com.')
+    expect(dialog.textContent).toContain('Your notes will then go to api.example.com every morning without a press of a button.')
     expect(puts()).toHaveLength(0)
     // "Cancel": nothing is sent, it stays off.
-    await act(async () => named('Abbrechen').click())
+    await act(async () => named('Cancel').click())
     expect(document.querySelector('[role=dialog]')).toBeNull()
     expect(puts()).toHaveLength(0)
     expect(toggle().checked).toBe(false)
@@ -145,13 +144,13 @@ describe('the switch of the person', () => {
   it('names the model of the operator for a local service', async () => {
     await mount(<Harness to="" model="llama3.1:8b" />)
     await act(async () => toggle().click())
-    expect(document.querySelector('[role=dialog]')!.textContent).toContain('das Modell deines Betreibers (llama3.1:8b)')
+    expect(document.querySelector('[role=dialog]')!.textContent).toContain("your operator's model (llama3.1:8b)")
   })
 
   it('tells the server it was confirmed, and then offers the time and the length', async () => {
     await mount(<Harness to="api.example.com" />)
     await act(async () => toggle().click())
-    await act(async () => named('Einschalten').click())
+    await act(async () => named('Switch on').click())
     await idle()
     expect(puts().map((call) => call.body)).toEqual([{ on: true, confirmed: true }])
     expect(document.querySelector('[role=dialog]')).toBeNull()
@@ -167,7 +166,7 @@ describe('the switch of the person', () => {
     auth.me = baseMe({ autowrite: { on: true, time: '06:30', length: 'short' } })
     await mount(<Harness />)
     expect(box.querySelector('select')?.value).toBe('06:30')
-    expect(box.querySelector('[role=radio][aria-checked=true]')?.textContent).toBe('kurz')
+    expect(box.querySelector('[role=radio][aria-checked=true]')?.textContent).toBe('short')
     await act(async () => toggle().click())
     await idle()
     expect(puts().map((call) => call.body)).toEqual([{ on: false }])
@@ -183,7 +182,7 @@ describe('the switch of the person', () => {
       setter.call(select, '08:30')
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    await act(async () => [...box.querySelectorAll<HTMLButtonElement>('[role=radio]')].find((item) => item.textContent === 'kurz')!.click())
+    await act(async () => [...box.querySelectorAll<HTMLButtonElement>('[role=radio]')].find((item) => item.textContent === 'short')!.click())
     await idle()
     expect(puts().map((call) => call.body)).toEqual([{ time: '08:30' }, { length: 'short' }])
   })
@@ -198,9 +197,9 @@ describe('the switch of the person', () => {
     refuse = 'ai_auto_off'
     await mount(<Harness to="api.example.com" />)
     await act(async () => toggle().click())
-    await act(async () => named('Einschalten').click())
+    await act(async () => named('Switch on').click())
     await idle()
-    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Dein Betreiber hat das automatische Ausformulieren nicht erlaubt.')
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Your operator has not allowed writing up days automatically.')
     expect(auth.me.profile.autowrite).toBeUndefined()
   })
 })
@@ -238,37 +237,6 @@ describe('the second bolt of the operator', () => {
   it('has no place while there is no service', async () => {
     operator = { provider: 'none', url: '', model: '', key_set: false, auto_allowed: false }
     await mount(<AutoAllowedCard />)
-    expect(box.textContent).not.toContain('Automatisches Ausformulieren erlauben')
-  })
-})
-
-describe('the draft that waits', () => {
-  const data = (extra: Record<string, unknown> = {}) => ({ count: 2, auto: 1, days: [{ date: '2026-10-06', notes: 3, start: 'mit mia im park', auto: true }, { date: '2026-10-04', notes: 1, start: 'regen', auto: false }], ...extra })
-
-  it('is a card on "Today" that leads to the writing of that day', async () => {
-    await mount(<AutoDraftCard data={data()} today="2026-10-07" />)
-    expect(box.textContent).toContain('Dein Entwurf von gestern wartet')
-    expect(box.querySelector('a')?.getAttribute('href')).toBe('/tag/2026-10-06/schreiben')
-    expect(box.textContent).toContain('Automatisch ausformuliert. Lies ihn durch')
-  })
-
-  it('names the day when it is not yesterday, and counts the others', async () => {
-    await mount(<AutoDraftCard data={data({ auto: 3 })} today="2026-10-09" />)
-    expect(box.textContent).toContain('Dein Entwurf vom Dienstag, 6. Oktober wartet')
-    expect(box.textContent).toContain('Und 2 weitere Entwürfe warten.')
-  })
-
-  it('is not there without one', async () => {
-    await mount(<AutoDraftCard data={data({ auto: 0, days: [{ date: '2026-10-04', notes: 1, start: 'regen', auto: false }] })} today="2026-10-07" />)
-    expect(box.textContent).toBe('')
-  })
-
-  it('marks the day in the list of days without a page, and leads to it', async () => {
-    await mount(<CatchUpCard data={data()} open />)
-    const rows = [...box.querySelectorAll('li')]
-    expect(rows[0].textContent).toContain('Automatisch ausformuliert, wartet auf dich')
-    expect(rows[0].querySelector('a')?.textContent?.trim()).toBe('Ansehen')
-    expect(rows[1].textContent).not.toContain('Automatisch')
-    expect(rows[1].querySelector('a')?.textContent?.trim()).toBe('Aufschreiben')
+    expect(box.textContent).not.toContain('Allow writing up automatically')
   })
 })

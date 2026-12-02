@@ -11,10 +11,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import { ApiError, authApi, diaryApi, journalApi, type CatchUp, type JournalDay, type JournalLook, type JournalOverview, type SearchResult } from '../api/client'
+import { ApiError, authApi, journalApi, type JournalDay, type JournalLook, type JournalOverview, type SearchResult } from '../api/client'
+import { KindBadge } from '../components/EntryKind'
 import { AddDayButton } from '../components/AddDay'
 import { Avatar } from '../components/Avatar'
-import { CatchUpCard } from '../components/CatchUp'
 import { Chip } from '../components/Chip'
 import { Shelf } from '../components/Shelf'
 import { CoverImage } from '../covers/Cover'
@@ -25,8 +25,8 @@ import { useAuth } from '../state/auth'
 /** How long typing rests before the search goes out: a search opens every page, so not one per letter. */
 const SEARCH_PAUSE_MS = 350
 
-/** An entry of the list; from a search it may be a day with notes only (no page yet), shown with its snippet. */
-type Shown = JournalDay & { onlyNotes?: boolean }
+/** An entry of the list. */
+type Shown = JournalDay
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function mark(text: string, q: string): ReactNode {
@@ -43,30 +43,17 @@ export function mark(text: string, q: string): ReactNode {
 }
 
 /** The entries a search found, newest day first: a day with a page as the journal lists it, the start of its text
- * replaced by the place the word was found; a day with notes only as its snippet. */
+ * replaced by the place the word was found. Notes are not part of the app any more: what only a note holds is left out. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function searchEntries(result: SearchResult): Shown[] {
-  const out: Shown[] = []
+export function searchEntries(result: SearchResult): JournalDay[] {
+  const out: JournalDay[] = []
   const seen = new Set<string>()
   for (const hit of result.results) {
-    if (seen.has(hit.date)) continue
-    seen.add(hit.date)
     const day = result.days[hit.date]
-    const snippet = hit.kind === 'text' || hit.kind === 'note' || hit.kind === 'attachment' ? hit.snippet : null
-    if (day) out.push({ ...day, excerpt: snippet ?? day.excerpt })
-    else
-      out.push({
-        date: hit.date,
-        title: '',
-        excerpt: hit.snippet,
-        tags: [],
-        cover: '',
-        written_by: null,
-        first_value: null,
-        shared_with: [],
-        unreadable: false,
-        onlyNotes: true,
-      })
+    if (hit.kind === 'note' || hit.note_id || !day || seen.has(hit.date)) continue
+    seen.add(hit.date)
+    const snippet = hit.kind === 'text' || hit.kind === 'attachment' ? hit.snippet : null
+    out.push({ ...day, excerpt: snippet ?? day.excerpt })
   }
   return out
 }
@@ -116,7 +103,6 @@ export function JournalPage() {
   const look = me?.profile?.journal ?? 'blog'
   const [overview, setOverview] = useState<JournalOverview | null>(null)
   /** Days with notes and no page: their own section above the list. */
-  const [catchUp, setCatchUp] = useState<CatchUp | null>(null)
   const [days, setDays] = useState<JournalDay[]>([])
   const [more, setMore] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -133,7 +119,6 @@ export function JournalPage() {
 
   useEffect(() => {
     journalApi.overview().then(setOverview, (error) => setProblem(error instanceof ApiError ? error.code : 'internal_error'))
-    diaryApi.catchUp().then(setCatchUp, () => undefined)
   }, [])
 
   const load = useCallback(async (before: string | undefined, withTag: string | null, current: number, inYear: number | null) => {
@@ -232,7 +217,6 @@ export function JournalPage() {
           <Shelf volumes={overview.volumes} thisYear={overview.year ?? new Date().getFullYear()} daysLeft={overview.days_left ?? 0} year={year} onYear={setYear} name={me?.display_name || me?.name || ''} />
         </div>
       )}
-      {!query && <CatchUpCard data={catchUp} className="mb-5" />}
       {empty ? (
         <div className="card p-8 text-center text-ink-2">
           <p>{t('journal.empty')}</p>
@@ -287,25 +271,20 @@ export function JournalPage() {
 }
 
 function href(e: Shown): string {
-  return e.onlyNotes ? `/tag/${e.date}/schreiben` : `/tag/${e.date}`
+  return `/tag/${e.date}`
 }
 
 function titleOf(e: Shown, t: (key: string) => string): string {
-  if (e.onlyNotes) return t('journal.onlyNotes')
   if (e.unreadable) return t('journal.unreadable')
   return e.title || t('journal.untitled')
 }
 
 function Meta({ e }: { e: Shown }) {
   const { t } = useTranslation()
-  const value = e.first_value
+  // Ratings are gone from the devotional journal: a rating kept from before is not shown. The kind of entry is.
   return (
     <div className="flex items-center gap-3 text-xs font-semibold text-muted">
-      {value && (
-        <span className="inline-flex items-center gap-1" title={value.name}>
-          <span className="h-2 w-2 rounded-full bg-accent" style={{ opacity: 0.25 + value.value / 13 }} /> {value.value}/10
-        </span>
-      )}
+      {e.kind && <KindBadge note={{ kind: e.kind, reference: '' }} />}
       {e.written_by === 'ai' && <Sparkles size={12} aria-label={t('journal.ai')} />}
       {e.locked && (
         <span className="inline-flex items-center gap-1" title={t('lock.badge')} data-locked-mark>

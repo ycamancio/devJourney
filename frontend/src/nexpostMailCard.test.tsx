@@ -3,7 +3,7 @@
 /**
  * Since post 1.1.0: the card "Mail" of the module in the app (page Server › Mail): built from the ui kit, the fields,
  * words, kinds and symbols of the plan in German, English and French; the port follows the encryption, the password
- * stays unless typed, the warning without encryption, "Testmail an" with "Senden" level with the field, the lines
+ * stays unless typed, the warning without encryption, "Test mail to" with "Send" level with the field, the lines
  * under it. Copied once by bauplaene/post/tools/sync.py to `frontend/src/nexpostMailCard.test.tsx`; then the app's
  * file. Fill in the places marked APP. Needs react-dom, both in every app.
  */
@@ -45,7 +45,7 @@ const request: PostRequest = async <T,>(path: string, init: { method?: string; b
   return view as T
 }
 
-function show(language = 'de'): void {
+function show(language = 'en'): void {
   act(() =>
     root.render(
       <NexuiLanguage language={language}>
@@ -113,15 +113,15 @@ describe('the card Mail', () => {
     expect(card.querySelector('h2')!.textContent).toBe('Mail')
     expect(card.textContent).toContain(SUBTITLE)
     const fields = ['mail-server', 'mail-port', 'mail-security', 'mail-user', 'mail-password', 'mail-sender', 'mail-sender-name'].map(label)
-    expect(fields).toEqual(['Server', 'Port', 'Verschlüsselung', 'Benutzer', 'Passwort', 'Absender', 'Absendername'])
-    expect([...find<HTMLSelectElement>('[data-testid="mail-security"]').options].map((option) => option.textContent)).toEqual(['STARTTLS', 'TLS', 'keine'])
-    expect(find<HTMLInputElement>('[data-testid="mail-password"]').placeholder).toBe('Bleibt; nur zum Ändern tippen.')
+    expect(fields).toEqual(['Server', 'Port', 'Encryption', 'User', 'Password', 'Sender', 'Sender name'])
+    expect([...find<HTMLSelectElement>('[data-testid="mail-security"]').options].map((option) => option.textContent)).toEqual(['STARTTLS', 'TLS', 'none'])
+    expect(find<HTMLInputElement>('[data-testid="mail-password"]').placeholder).toBe('Stays; type only to change it.')
     expect(find<HTMLInputElement>('[data-testid="mail-sender-name"]').placeholder).toBe(APP)
     const save = find('[data-testid="mail-save"]')
-    expect([save.getAttribute('data-kind'), save.getAttribute('data-icon'), save.textContent]).toEqual(['primary', 'Check', 'Speichern'])
-    expect(label('mail-test-to')).toBe('Testmail an')
+    expect([save.getAttribute('data-kind'), save.getAttribute('data-icon'), save.textContent]).toEqual(['primary', 'Check', 'Save'])
+    expect(label('mail-test-to')).toBe('Test mail to')
     const send = find('[data-testid="mail-test"]')
-    expect([send.getAttribute('data-kind'), send.getAttribute('data-icon'), send.textContent]).toEqual(['secondary', 'Send', 'Senden'])
+    expect([send.getAttribute('data-kind'), send.getAttribute('data-icon'), send.textContent]).toEqual(['secondary', 'Send', 'Send'])
     expect(send.closest('[data-part="field-action"]')).not.toBeNull()
   })
 
@@ -129,9 +129,9 @@ describe('the card Mail', () => {
     show()
     await wait()
     expect([...find('[data-testid="mail-status"]').querySelectorAll('p')].map((line) => line.textContent)).toEqual([
-      'Zuletzt verschickt: 2026-11-24',
-      'Letzter Fehler (2026-11-24): Der Mailserver ist nicht erreichbar.',
-      'Wartende Mails: 2',
+      'Last sent: 2026-11-24',
+      'Last error (2026-11-24): The mail server cannot be reached.',
+      'Mails waiting: 2',
     ])
   })
 
@@ -144,7 +144,7 @@ describe('the card Mail', () => {
     expect(box.querySelector('[data-testid="mail-warning"]')).toBeNull()
     choose(find<HTMLSelectElement>('[data-testid="mail-security"]'), 'none')
     expect(port.value).toBe('25')
-    expect(find('[data-testid="mail-warning"]').textContent).toContain('Ohne Verschlüsselung')
+    expect(find('[data-testid="mail-warning"]').textContent).toContain('Without encryption the password and the mails cross the network in the clear. Use it only in your own network.')
     type(port, '2525')
     choose(find<HTMLSelectElement>('[data-testid="mail-security"]'), 'starttls')
     expect(port.value).toBe('2525')
@@ -158,7 +158,7 @@ describe('the card Mail', () => {
     await wait()
     const first = calls.find((call) => call.method === 'PUT')!
     expect(first.body).toMatchObject({ host: 'mail.example.com', port: 587, security: 'starttls', sender_name: 'Robot', password: null })
-    expect(find('[data-testid="mail-done"]').textContent).toBe('Gespeichert.')
+    expect(find('[data-testid="mail-done"]').textContent).toBe('Saved.')
     type(find<HTMLInputElement>('[data-testid="mail-password"]'), 'new-secret')
     act(() => find<HTMLButtonElement>('[data-testid="mail-save"]').click())
     await wait()
@@ -174,12 +174,12 @@ describe('the card Mail', () => {
     type(find<HTMLInputElement>('[data-testid="mail-test-to"]'), 'kim@example.org')
     act(() => send.click())
     await wait()
-    expect(calls.find((call) => call.method === 'POST')).toEqual({ path: `${BASE}/test`, method: 'POST', body: { to: 'kim@example.org', language: 'de' } })
-    expect(find('[data-testid="mail-done"]').textContent).toBe('Die Testmail ist an kim@example.org raus.')
+    expect(calls.find((call) => call.method === 'POST')).toEqual({ path: `${BASE}/test`, method: 'POST', body: { to: 'kim@example.org', language: 'en' } })
+    expect(find('[data-testid="mail-done"]').textContent).toBe('The test mail went to kim@example.org.')
     refuse = 'mail_auth_refused'
     act(() => send.click())
     await wait()
-    expect(find('[data-testid="mail-problem"]').textContent).toBe('Der Mailserver hat Benutzer oder Passwort abgelehnt.')
+    expect(find('[data-testid="mail-problem"]').textContent).toBe('The mail server refused the user or password.')
   })
 
   it('speaks English and French', async () => {

@@ -45,11 +45,10 @@ def added(client: TestClient) -> list[dict[str, object]]:
 
 def test_the_list_names_the_built_in_languages_first_and_marks_the_files(client: TestClient, folder: Path) -> None:
     put(folder, "es.json", GOOD)
-    put(folder, "de.json", {"save": "Sichern"})
+    put(folder, "en.json", {"save": "Keep"})
     rows = client.get("/api/locales").json()
-    assert [(row["code"], row["built_in"], row["own"]) for row in rows] == [
-        ("de", True, True), ("en", True, False), ("es", False, True)]
-    assert added(client) == [{"code": "de", "name": "Deutsch", "keys": 1}, {"code": "es", "name": "Español", "keys": 3}]
+    assert [(row["code"], row["built_in"], row["own"]) for row in rows] == [("en", True, True), ("es", False, True)]
+    assert added(client) == [{"code": "en", "name": "English", "keys": 1}, {"code": "es", "name": "Español", "keys": 3}]
 
 
 def test_a_good_file_is_listed_and_served_without_its_meta(client: TestClient, folder: Path) -> None:

@@ -1,6 +1,6 @@
 /**
  * Time capsules: both tabs with their counts, the sealed envelopes that say only who and when,
- * the one opened today with "Brief lesen", the own capsules with "Ändern", "Zurückziehen" and "versiegelt", and the
+ * the one opened today with "Read the letter", the own capsules with "Change", "Take back" and "sealed", and the
  * dialog with several people and the hint that follows the choice. The letter is written in the editor of the diary
  * (without a picture button) and read as a page, its photos as a gallery that opens the big view; many photos go up
  * one after the other. Hostile titles, names and letters stay text.
@@ -132,7 +132,7 @@ const click = async (element: HTMLElement | null | undefined) => {
 }
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]:not([data-lightbox])')
 /** The question before a letter is thrown away, drawn over everything. */
-const question = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((found) => found.getAttribute('aria-label') === 'Zeitkapsel verwerfen?') ?? null
+const question = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((found) => found.getAttribute('aria-label') === 'Discard this time capsule?') ?? null
 const hint = () => dialog()?.querySelector('[data-hint]')?.textContent?.trim()
 const editor = () => until(() => dialog()?.querySelector<HTMLElement>('[contenteditable]'), 'the editor starting')
 
@@ -166,7 +166,7 @@ async function choose(files: File[], camera = false): Promise<void> {
 const picture = (name: string) => new File([new Uint8Array([255, 216, 255])], name, { type: 'image/jpeg' })
 
 beforeAll(async () => {
-  await changeLanguage('de')
+  await changeLanguage('en')
   // The editor is loaded lazily, as in the app; loaded once here, so that no test waits for its first load.
   await import('../editor/DiaryEditor')
   // The first load of the editor's packages takes long in a full run with many files at once.
@@ -192,41 +192,41 @@ afterEach(() => {
 describe('the time capsules page', () => {
   it('shows both tabs with their counts, and for me the envelopes that tell only who and when', async () => {
     await show()
-    expect(box.querySelector('h1')?.textContent).toBe('Zeitkapseln')
-    expect(tabs()).toEqual(['Für mich (3)', 'Von mir (4)'])
+    expect(box.querySelector('h1')?.textContent).toBe('Time capsules')
+    expect(tabs()).toEqual(['For me (3)', 'From me (4)'])
     const sealed = [...box.querySelectorAll('[data-sealed]')]
     expect(sealed.map((card) => card.getAttribute('data-sealed'))).toEqual([ID(2), ID(3)])
     const first = sealed[0].textContent ?? ''
-    expect(first).toContain('Von Tom')
+    expect(first).toContain('From Tom')
     expect(first).toContain(`Für Heiligabend ${HOSTILE}`)
-    expect(first).toContain('Öffnet sich am Donnerstag, 24. Dezember 2026')
-    expect(first).toContain('in 3 Monaten')
-    expect(sealed[1].textContent).toContain('Von einem gelöschten Konto')
-    expect(sealed[1].textContent).toContain('in 5 Jahren')
+    expect(first).toContain('Opens on Thursday, December 24, 2026')
+    expect(first).toContain('in 3 months')
+    expect(sealed[1].textContent).toContain('From a deleted account')
+    expect(sealed[1].textContent).toContain('in 5 years')
     expect(box.querySelectorAll('[data-sealed] .rounded-full.bg-accent svg').length).toBe(2)
     expect(box.querySelectorAll('[data-sealed] img').length).toBe(0)
-    // The opened one is listed under "Geöffnet", new.
-    const opened = [...box.querySelectorAll('section')].find((section) => section.querySelector('h2')?.textContent === 'Geöffnet')
+    // The opened one is listed under "Opened", new.
+    const opened = [...box.querySelectorAll('section')].find((section) => section.querySelector('h2')?.textContent === 'Opened')
     const row = opened?.querySelector('button')
     expect(row?.textContent).toContain('An mich, in einem Jahr')
-    expect(row?.textContent).toContain('Von dir, geschrieben am Montag, 6. Oktober 2025')
-    expect(row?.textContent).toContain('neu')
+    expect(row?.textContent).toContain('From you, written on Monday, October 6, 2025')
+    expect(row?.textContent).toContain('new')
     expect((window as { __xss?: number }).__xss).toBeUndefined()
     expect(box.querySelector('img[src="x"]')).toBeNull()
   })
 
   it('shows what opened today, big, and "Brief lesen" opens the letter as a page and marks it read', async () => {
     await show()
-    const today = box.querySelector('section[aria-label="Heute geöffnet"]') as HTMLElement
-    expect(today.textContent).toContain('Heute geöffnet')
-    expect(today.textContent).toContain('Du hast diesen Brief vor 1 Jahr geschrieben, am Montag, 6. Oktober 2025.')
+    const today = box.querySelector('section[aria-label="Opened today"]') as HTMLElement
+    expect(today.textContent).toContain('Opened today')
+    expect(today.textContent).toContain('You wrote this letter 1 year ago, on Monday, October 6, 2025.')
     expect(today.querySelector('img')?.getAttribute('src')).toBe(`/api/capsules/${ID(1)}/photos/${ID(21)}`)
-    await click(buttonNamed('Brief lesen', today))
+    await click(buttonNamed('Read the letter', today))
     const read = await until(() => dialog()?.querySelector('[data-letter]'), 'the letter')
     expect([...read.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Heute war ein langer Tag.', `Und ${HOSTILE} morgen?`])
     expect(read.querySelector('strong')?.textContent).toBe('langer')
     expect(read.querySelector('.prose-diary')).not.toBeNull()
-    expect(dialog()?.textContent).toContain('Von dir, geschrieben am Montag, 6. Oktober 2025, geöffnet am Freitag, 9. Oktober 2026')
+    expect(dialog()?.textContent).toContain('From you, written on Monday, October 6, 2025, opened on Friday, October 9, 2026')
     expect(calls.some((call) => call.method === 'POST' && call.url === `/api/capsules/${ID(1)}/read`)).toBe(true)
     expect(refresh).toHaveBeenCalled()
     expect((window as { __xss?: number }).__xss).toBeUndefined()
@@ -235,20 +235,20 @@ describe('the time capsules page', () => {
 
   it('shows the photos as a gallery under the letter, a tap opens the big view, Escape closes only that', async () => {
     await show()
-    await click(buttonNamed('Brief lesen', box.querySelector('section[aria-label="Heute geöffnet"]')!))
+    await click(buttonNamed('Read the letter', box.querySelector('section[aria-label="Opened today"]')!))
     const gallery = await until(() => dialog()?.querySelector<HTMLElement>('[data-gallery]'), 'the gallery')
-    expect(gallery.getAttribute('aria-label')).toBe('2 Fotos')
+    expect(gallery.getAttribute('aria-label')).toBe('2 photos')
     // Under the letter, not above it.
     const letterBox = dialog()!.querySelector('[data-letter]')!
     expect(letterBox.compareDocumentPosition(gallery) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const thumbs = [...gallery.querySelectorAll('button')]
-    expect(thumbs.map((button) => button.getAttribute('aria-label'))).toEqual(['Foto 1 von 2 groß ansehen', 'Foto 2 von 2 groß ansehen'])
+    expect(thumbs.map((button) => button.getAttribute('aria-label'))).toEqual(['View photo 1 of 2 large', 'View photo 2 of 2 large'])
     expect(thumbs.map((button) => button.querySelector('img')?.getAttribute('src'))).toEqual([`/api/capsules/${ID(1)}/photos/${ID(21)}/preview`, `/api/capsules/${ID(1)}/photos/${ID(22)}/preview`])
     expect(gallery.querySelector('img[loading]')).toBeNull()
     await click(thumbs[1])
     const view = await until(() => document.querySelector<HTMLElement>('[data-lightbox]'), 'the big view')
     expect(view.querySelector('img')?.getAttribute('src')).toBe(`/api/capsules/${ID(1)}/photos/${ID(22)}`)
-    expect(view.textContent).toContain('2 von 2')
+    expect(view.textContent).toContain('2 of 2')
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
@@ -262,7 +262,7 @@ describe('the time capsules page', () => {
     // As the server gives out a letter of plain words: every punctuation character escaped, line ends kept.
     letter = { ...LETTER, photos: [], text: 'Lieber Tom\\,\\\n\\*das\\* ist kein Fett und \\# keine Überschrift\\.\\\n\\- kein Punkt\n\nBis bald \\\\o\\/' }
     await show()
-    await click(buttonNamed('Brief lesen', box.querySelector('section[aria-label="Heute geöffnet"]')!))
+    await click(buttonNamed('Read the letter', box.querySelector('section[aria-label="Opened today"]')!))
     const read = await until(() => dialog()?.querySelector('[data-letter]'), 'the letter')
     const paragraphs = [...read.querySelectorAll('p')]
     expect(paragraphs.map((p) => p.textContent)).toEqual(['Lieber Tom,*das* ist kein Fett und # keine Überschrift.- kein Punkt', 'Bis bald \\o/'])
@@ -275,56 +275,56 @@ describe('the time capsules page', () => {
     await show('/zeitkapseln?tab=von-mir')
     const row = (id: string) => box.querySelector(`[data-capsule="${id}"]`) as HTMLElement
     const toOthers = row(ID(4))
-    expect(toOthers.textContent).toContain('An dich selbst und Tom · öffnet sich am Freitag, 1. Januar 2027, in 3 Monaten')
+    expect(toOthers.textContent).toContain('To yourself and Tom · opens on Friday, January 1, 2027, in 3 months')
     expect(toOthers.querySelectorAll('.-space-x-2 > span').length).toBe(2)
-    expect(buttonNamed('Ändern', toOthers)).toBeTruthy()
-    expect(buttonNamed('Zurückziehen', toOthers)).toBeTruthy()
+    expect(buttonNamed('Change', toOthers)).toBeTruthy()
+    expect(buttonNamed('Take back', toOthers)).toBeTruthy()
     const toMe = row(ID(5))
-    expect(toMe.textContent).toContain('versiegelt')
-    expect(buttonNamed('Ändern', toMe)).toBeUndefined()
-    expect(buttonNamed('Zurückziehen', toMe)).toBeTruthy()
+    expect(toMe.textContent).toContain('sealed')
+    expect(buttonNamed('Change', toMe)).toBeUndefined()
+    expect(buttonNamed('Take back', toMe)).toBeTruthy()
     const done = row(ID(1))
-    expect(done.textContent).toContain('An dich selbst · geöffnet am Freitag, 9. Oktober 2026')
+    expect(done.textContent).toContain('To yourself · opened on Friday, October 9, 2026')
     expect(done.querySelectorAll('button').length).toBe(0)
-    // Asked first, quietly; "Abbrechen" leaves it where it is.
-    await click(buttonNamed('Zurückziehen', toMe))
-    expect(dialog()?.getAttribute('aria-label')).toBe('Zeitkapsel zurückziehen?')
-    expect(dialog()?.querySelector('[data-withdraw-text]')?.textContent?.trim()).toBe('Sie verschwindet bei allen Empfängern und lässt sich nicht wiederherstellen.')
-    await click(buttonNamed('Abbrechen', dialog()!))
+    // Asked first, quietly; "Cancel" leaves it where it is.
+    await click(buttonNamed('Take back', toMe))
+    expect(dialog()?.getAttribute('aria-label')).toBe('Take the time capsule back?')
+    expect(dialog()?.querySelector('[data-withdraw-text]')?.textContent?.trim()).toBe('It disappears for everybody it is for and cannot be brought back.')
+    await click(buttonNamed('Cancel', dialog()!))
     expect(dialog()).toBeNull()
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
-    await click(buttonNamed('Zurückziehen', toMe))
-    await click(buttonNamed('Zurückziehen', dialog()!))
+    await click(buttonNamed('Take back', toMe))
+    await click(buttonNamed('Take back', dialog()!))
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([`/api/capsules/${ID(5)}`])
     expect(row(ID(5))).toBeNull()
   })
 
   it('writes a new capsule in the editor for several people, the hint following the choice', async () => {
     await show()
-    await click(buttonNamed('Neue Zeitkapsel'))
+    await click(buttonNamed('New time capsule'))
     await until(() => buttonNamed('Tom', dialog()!), 'the people')
     const chip = (name: string) => buttonNamed(name, dialog()!)!
-    expect(chip('Mich selbst').getAttribute('aria-pressed')).toBe('true')
-    expect(hint()).toBe('Ein Brief an dich selbst wird versiegelt: Bis zum Tag kannst du ihn weder lesen noch ändern, nur zurückziehen. Am Tag selbst kommt eine Nachricht aufs Handy.')
+    expect(chip('Myself').getAttribute('aria-pressed')).toBe('true')
+    expect(hint()).toBe('A letter to yourself is sealed: until the day you can neither read nor change it, only take it back. On the day itself a message comes to the phone.')
     await editor()
-    expect(dialog()!.textContent).toContain('Was beschäftigt dich gerade? Was hoffst du, wenn du das liest?')
+    expect(dialog()!.textContent).toContain('What is on your mind right now? What do you hope for when you read this?')
     await click(chip('Tom'))
-    expect(hint()).toBe('Tom sieht bis dahin nur, dass ein Brief von dir wartet, nicht was drinsteht. Du kannst ihn bis zum Tag ändern oder zurückziehen. Am Tag selbst kommt eine Nachricht aufs Handy.')
+    expect(hint()).toBe('Until then Tom only sees that a letter from you is waiting, not what it says. You can change it or take it back until the day. On the day itself a message comes to the phone.')
     await click(chip('Mia'))
-    expect(hint()).toContain('Tom und Mia sehen bis dahin nur, dass ein Brief von dir wartet')
-    await click(chip('Mich selbst'))
-    expect(chip('Mich selbst').getAttribute('aria-pressed')).toBe('false')
-    expect(hint()).toContain('Tom und Mia sehen')
+    expect(hint()).toContain('Until then Tom and Mia only see that a letter from you is waiting')
+    await click(chip('Myself'))
+    expect(chip('Myself').getAttribute('aria-pressed')).toBe('false')
+    expect(hint()).toContain('Tom and Mia only see')
     // The placeholder of the letter follows the choice too.
-    expect(dialog()!.textContent).toContain('Was möchtest du Tom und Mia sagen, wenn der Tag gekommen ist?')
+    expect(dialog()!.textContent).toContain('What would you like to tell Tom and Mia when the day has come?')
     expect(dialog()!.querySelector('textarea')).toBeNull()
     // The quick choices of the day, and the date it shows.
-    expect(dialog()!.textContent).toContain('Samstag, 9. Oktober 2027, in 12 Monaten.')
-    await click(chip('In fünf Jahren'))
-    expect(dialog()!.textContent).toContain('in 5 Jahren.')
-    await click(chip('Silvester'))
-    expect(chip('Silvester').getAttribute('aria-pressed')).toBe('true')
-    const seal = buttonNamed('Verschließen', dialog()!)!
+    expect(dialog()!.textContent).toContain('Saturday, October 9, 2027, in 12 months.')
+    await click(chip('In five years'))
+    expect(dialog()!.textContent).toContain('in 5 years.')
+    await click(chip("New Year's Eve"))
+    expect(chip("New Year's Eve").getAttribute('aria-pressed')).toBe('true')
+    const seal = buttonNamed('Seal', dialog()!)!
     expect(seal.disabled).toBe(true)
     await typeTitle('Für euch beide')
     expect(seal.disabled).toBe(true)
@@ -340,11 +340,11 @@ describe('the time capsules page', () => {
 
   it('gives the letter the bar of the writing page, without a picture button, in a dialog that fills a phone', async () => {
     await show()
-    await click(buttonNamed('Neue Zeitkapsel'))
+    await click(buttonNamed('New time capsule'))
     await editor()
     const bar = await until(() => dialog()!.querySelector<HTMLElement>('[data-letter-editor] [role="toolbar"]'), 'the bar')
-    expect([...bar.querySelectorAll('button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Fett', 'Kursiv', 'Zwischenüberschrift', 'Zitat', 'Liste', 'Rückgängig'])
-    expect(dialog()!.querySelector('[aria-label="Bild einfügen"]')).toBeNull()
+    expect([...bar.querySelectorAll('button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Bold', 'Italic', 'Subheading', 'Quote', 'List', 'Undo'])
+    expect(dialog()!.querySelector('[aria-label="Insert picture"]')).toBeNull()
     // The bar stands in its own sticky holder above the text, so that it stays in view while the letter scrolls.
     expect(bar.parentElement?.className).toContain('sticky')
     expect(dialog()!.className).toContain('h-[100dvh]')
@@ -354,24 +354,24 @@ describe('the time capsules page', () => {
   it('names recipients blocked since by their number, and never calls their letter sealed', async () => {
     await show('/zeitkapseln?tab=von-mir')
     const row = box.querySelector(`[data-capsule="${ID(6)}"]`) as HTMLElement
-    expect(row.textContent).toContain('An 1 weitere Person · öffnet sich am Mittwoch, 1. März 2028')
-    expect(row.textContent).not.toContain('versiegelt')
-    await click(buttonNamed('Ändern', row))
+    expect(row.textContent).toContain('To 1 more person · opens on Wednesday, March 1, 2028')
+    expect(row.textContent).not.toContain('sealed')
+    await click(buttonNamed('Change', row))
     await until(() => buttonNamed('Tom', dialog()!), 'the people')
-    expect(hint()).toContain('1 weitere Person sieht bis dahin nur, dass ein Brief von dir wartet')
-    await click(buttonNamed('Mich selbst', dialog()!))
-    expect(hint()).toContain('1 weitere Person sieht bis dahin nur')
-    expect(hint()).not.toContain('versiegelt')
+    expect(hint()).toContain('Until then 1 more person only sees that a letter from you is waiting')
+    await click(buttonNamed('Myself', dialog()!))
+    expect(hint()).toContain('Until then 1 more person only sees')
+    expect(hint()).not.toContain('sealed')
   })
 
   it('takes many photos at once, sends them up one after the other, and seals them in their order', async () => {
     await show()
-    await click(buttonNamed('Neue Zeitkapsel'))
+    await click(buttonNamed('New time capsule'))
     await editor()
-    expect(buttonNamed('Fotos dazulegen', dialog()!)).toBeTruthy()
+    expect(buttonNamed('Add photos', dialog()!)).toBeTruthy()
     expect(dialog()!.querySelector('input[type="file"][multiple]')?.getAttribute('accept')).toBe('image/*')
     // The camera of a phone, beside the choice of files; hidden from the size of a tablet on.
-    expect(buttonNamed('Foto aufnehmen', dialog()!)?.className).toContain('sm:hidden')
+    expect(buttonNamed('Take a photo', dialog()!)?.className).toContain('sm:hidden')
     expect(dialog()!.querySelector('input[type="file"][capture="environment"]')).not.toBeNull()
     await choose([picture('a.jpg'), picture('b.jpg'), picture('c.jpg')])
     await choose([picture('d.jpg')], true)
@@ -381,13 +381,13 @@ describe('the time capsules page', () => {
     const tiles = [...dialog()!.querySelectorAll('[data-tile]')]
     expect(tiles.map((tile) => tile.getAttribute('data-tile'))).toEqual(['new', 'new', 'new', 'new'])
     expect(tiles.map((tile) => tile.querySelector('img')?.getAttribute('src'))).toEqual(['blob:bild-1', 'blob:bild-2', 'blob:bild-3', 'blob:bild-4'])
-    expect(dialog()!.querySelector('[data-tiles]')?.getAttribute('aria-label')).toBe('4 Fotos')
+    expect(dialog()!.querySelector('[data-tiles]')?.getAttribute('aria-label')).toBe('4 photos')
     // The second taken out again: the server lets go of it at once.
-    await click(buttonNamed('Foto entfernen', tiles[1] as HTMLElement))
+    await click(buttonNamed('Remove photo', tiles[1] as HTMLElement))
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([`/api/capsules/photos/${ID(32)}`])
-    await typeTitle('Mit Fotos')
+    await typeTitle('With photos')
     await typeInEditor('Schau mal')
-    await click(buttonNamed('Verschließen', dialog()!))
+    await click(buttonNamed('Seal', dialog()!))
     const sent = calls.find((call) => call.method === 'POST' && call.url === '/api/capsules')!
     expect((sent.body as { photos: string[] }).photos).toEqual([ID(31), ID(33), ID(34)])
     // Sealed with the capsule: nothing let go of when the dialog went.
@@ -397,7 +397,7 @@ describe('the time capsules page', () => {
   it('waits by itself when the server says too many photos came at once, then goes on', async () => {
     uploadPause.ms = 1
     await show()
-    await click(buttonNamed('Neue Zeitkapsel'))
+    await click(buttonNamed('New time capsule'))
     await editor()
     uploads = [() => new Response(JSON.stringify({ detail: { code: 'too_many_uploads', message: 'Too many photos at once. Wait a minute.' } }), { status: 429, headers: { 'Content-Type': 'application/json' } })]
     await choose([picture('a.jpg'), picture('b.jpg')])
@@ -405,12 +405,12 @@ describe('the time capsules page', () => {
     const posts = calls.filter((call) => call.method === 'POST' && call.url.startsWith('/api/capsules/photos?'))
     expect(posts.length).toBe(3)
     expect(posts[0].url).toBe(posts[1].url)
-    expect(dialog()!.textContent).not.toContain('Zu viele Fotos')
+    expect(dialog()!.textContent).not.toContain('Zu viele photos')
   })
 
   it('cannot seal while a photo is still on its way, and lets go of every chosen photo when the dialog is left', async () => {
     await show()
-    await click(buttonNamed('Neue Zeitkapsel'))
+    await click(buttonNamed('New time capsule'))
     await editor()
     let release: () => void = () => undefined
     uploads = [() => new Promise<Response>((done) => (release = () => done(new Response(JSON.stringify({ id: ID(41), width: 64, height: 48 }), { status: 201, headers: { 'Content-Type': 'application/json' } }))))]
@@ -420,17 +420,17 @@ describe('the time capsules page', () => {
       input.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await until(() => dialog()!.querySelector('[data-tile="uploading"] [role="status"]'), 'the photo going up')
-    await typeTitle('Titel')
+    await typeTitle('Title')
     await typeInEditor('Text', false)
     expect(dialog()!.querySelectorAll('[data-tile="uploading"]').length).toBe(2)
-    expect(buttonNamed('Verschließen', dialog()!)!.disabled).toBe(true)
+    expect(buttonNamed('Seal', dialog()!)!.disabled).toBe(true)
     await act(async () => release())
     await until(() => [...dialog()!.querySelectorAll('[data-tile]')].every((tile) => tile.getAttribute('data-tile') === 'new'), 'both photos up')
-    expect(buttonNamed('Verschließen', dialog()!)!.disabled).toBe(false)
-    await click(buttonNamed('Abbrechen', dialog()!))
+    expect(buttonNamed('Seal', dialog()!)!.disabled).toBe(false)
+    await click(buttonNamed('Cancel', dialog()!))
     // Asked first: until the answer, every photo stays where it is.
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
-    await click(buttonNamed('Verwerfen', question()!))
+    await click(buttonNamed('Discard', question()!))
     await idle()
     expect(dialog()).toBeNull()
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url).sort()).toEqual([`/api/capsules/photos/${ID(31)}`, `/api/capsules/photos/${ID(41)}`])
@@ -438,39 +438,39 @@ describe('the time capsules page', () => {
 
   it('asks before a letter with words or photos is thrown away, and not for an empty one', async () => {
     await show()
-    await click(buttonNamed('Neue Zeitkapsel'))
+    await click(buttonNamed('New time capsule'))
     await editor()
-    // Nothing written: "Abbrechen" closes at once.
-    await click(buttonNamed('Abbrechen', dialog()!))
+    // Nothing written: "Cancel" closes at once.
+    await click(buttonNamed('Cancel', dialog()!))
     expect(dialog()).toBeNull()
     expect(question()).toBeNull()
-    await click(buttonNamed('Neue Zeitkapsel'))
+    await click(buttonNamed('New time capsule'))
     await editor()
     await typeTitle('Für später')
     await typeInEditor('Ein langer Brief')
     await choose([picture('a.jpg')])
-    // Escape and a tap beside the dialog ask, "Weiterschreiben" goes back to the letter as it was.
+    // Escape and a tap beside the dialog ask, "Keep writing" goes back to the letter as it was.
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
-    expect(question()?.querySelector('[data-discard-text]')?.textContent?.trim()).toBe('Text und Fotos gehen verloren.')
-    expect(buttonNamed('Weiterschreiben', question()!)).toBeTruthy()
-    await click(buttonNamed('Weiterschreiben', question()!))
+    expect(question()?.querySelector('[data-discard-text]')?.textContent?.trim()).toBe('The text and the photos will be lost.')
+    expect(buttonNamed('Keep writing', question()!)).toBeTruthy()
+    await click(buttonNamed('Keep writing', question()!))
     expect(question()).toBeNull()
     expect((dialog()!.querySelector('input:not([type])') as HTMLInputElement).value).toBe('Für später')
     expect(dialog()!.querySelector('[contenteditable]')?.textContent).toBe('Ein langer Brief')
     const scrim = dialog()!.parentElement!
     await act(async () => scrim.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))
     expect(question()).not.toBeNull()
-    // Escape on the question is "Weiterschreiben" too.
+    // Escape on the question is "Keep writing" too.
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
     expect(question()).toBeNull()
     expect(dialog()).not.toBeNull()
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
-    await click(buttonNamed('Abbrechen', dialog()!))
-    await click(buttonNamed('Verwerfen', question()!))
+    await click(buttonNamed('Cancel', dialog()!))
+    await click(buttonNamed('Discard', question()!))
     await idle()
     expect(dialog()).toBeNull()
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([`/api/capsules/photos/${ID(31)}`])
@@ -478,24 +478,24 @@ describe('the time capsules page', () => {
 
   it('closes a capsule opened for a change and left unchanged without asking', async () => {
     await show('/zeitkapseln?tab=von-mir')
-    await click(buttonNamed('Ändern', box.querySelector(`[data-capsule="${ID(4)}"]`)!))
+    await click(buttonNamed('Change', box.querySelector(`[data-capsule="${ID(4)}"]`)!))
     await editor()
     await idle()
-    await click(buttonNamed('Abbrechen', dialog()!))
+    await click(buttonNamed('Cancel', dialog()!))
     expect(question()).toBeNull()
     expect(dialog()).toBeNull()
-    await click(buttonNamed('Ändern', box.querySelector(`[data-capsule="${ID(4)}"]`)!))
+    await click(buttonNamed('Change', box.querySelector(`[data-capsule="${ID(4)}"]`)!))
     await editor()
-    await click(buttonNamed('Foto entfernen', dialog()!.querySelector('[data-tile="kept"]') as HTMLElement))
-    await click(buttonNamed('Abbrechen', dialog()!))
+    await click(buttonNamed('Remove photo', dialog()!.querySelector('[data-tile="kept"]') as HTMLElement))
+    await click(buttonNamed('Cancel', dialog()!))
     expect(question()).not.toBeNull()
   })
 
   it('changes a capsule to others with its revision: the letter in the editor, the photos kept, one added', async () => {
     await show('/zeitkapseln?tab=von-mir')
-    await click(buttonNamed('Ändern', box.querySelector(`[data-capsule="${ID(4)}"]`)!))
+    await click(buttonNamed('Change', box.querySelector(`[data-capsule="${ID(4)}"]`)!))
     await until(() => buttonNamed('Tom', dialog()!), 'the people')
-    expect(dialog()!.getAttribute('aria-label')).toBe('Zeitkapsel ändern')
+    expect(dialog()!.getAttribute('aria-label')).toBe('Change time capsule')
     const text = await editor()
     expect(text.textContent).toBe('Mehr Sport.')
     expect(text.querySelector('strong')?.textContent).toBe('Mehr')
@@ -503,7 +503,7 @@ describe('the time capsules page', () => {
     const kept = dialog()!.querySelector('[data-tile="kept"] img')
     expect(kept?.getAttribute('src')).toBe(`/api/capsules/${ID(4)}/photos/${ID(23)}/preview`)
     await choose([picture('neu.jpg')])
-    await click(buttonNamed('Verschließen', dialog()!))
+    await click(buttonNamed('Seal', dialog()!))
     const put = calls.find((call) => call.method === 'PUT')!
     expect(put.url).toBe(`/api/capsules/${ID(4)}`)
     expect(put.body).toEqual({ revision: 2, to: [1, 2], opens_on: '2027-01-01', title: 'Vorsätze', text: '**Mehr** Sport.', photos: [ID(23), ID(31)] })

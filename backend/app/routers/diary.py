@@ -35,12 +35,19 @@ class NoteIn(Strict):
     prompt_id: str | None = Field(default=None, max_length=32)
     #: One of the person's own photos (``POST /api/photos``); with a photo the text may be empty.
     photo_id: str | None = Field(default=None, max_length=32)
+    #: The kind of devotional entry: a Bible reading, a prayer time, a sermon heard.
+    kind: Literal["bible", "prayer", "sermon", ""] = ""
+    #: The passage read, or the preacher and the sermon.
+    reference: str = Field(default="", max_length=diary.REFERENCE_MAX * 4)
 
 
 class NoteChangeIn(Strict):
     text: str = Field(max_length=diary.NOTE_MAX * 4)
     #: Sent: the photo of the note changes (null: none). Not sent: it stays.
     photo_id: str | None = Field(default=None, max_length=32)
+    #: Sent: the kind of entry and the reference change. Not sent: they stay.
+    kind: Literal["bible", "prayer", "sermon", ""] | None = None
+    reference: str | None = Field(default=None, max_length=diary.REFERENCE_MAX * 4)
 
 
 class NoteMoveIn(Strict):
@@ -77,6 +84,9 @@ class DayIn(Strict):
     #: The revision the writer started from (-1: there was no page). Sent, the page is changed only onto exactly
     #: that, else ``day_changed``; and a saved text ends the day's draft.
     base_revision: int | None = Field(default=None, ge=-1)
+    #: The kind of devotional entry the page is, and its passage or preacher.
+    kind: Literal["bible", "prayer", "sermon", ""] | None = None
+    reference: str | None = Field(default=None, max_length=diary.REFERENCE_MAX * 4)
 
 
 class DraftIn(Strict):
@@ -89,6 +99,8 @@ class DraftIn(Strict):
     #: "ai" while the writing began as a suggestion of the AI, and the length it was asked for.
     written_by: Literal["ai", "self"] | None = None
     ai_length: Literal["short", "long"] | None = None
+    kind: Literal["bible", "prayer", "sermon", ""] | None = None
+    reference: str | None = Field(default=None, max_length=diary.REFERENCE_MAX * 4)
     base_revision: int = Field(ge=-1)
 
 
@@ -167,7 +179,8 @@ def today(request: Request, account: Account, db: DbSession) -> dict[str, Any]:
         "day": diary.get_day(db, account.id, dek, key),
         # Whether something is begun and not saved: with it (or notes, or a page) the day is no day for "Nur kurz".
         "has_draft": diary.has_draft(db, account.id, key),
-        "values": diary.list_values(db, account.id, dek),
+        # Ratings are gone from the devotional journal; the field stays for older clients.
+        "values": [],
         "streak": series["current"],
         # The streak with its unit, the weekly goal, the week so far and the shields in hand.
         "series": series,
@@ -208,7 +221,7 @@ def add_note(payload: NoteIn, response: Response, account: Account, db: DbSessio
     brakes.take("new_note", account.id)
     day = diary.check_date(account, payload.date) if payload.date else diary.note_day(account).isoformat()
     note, new = diary.add_note(db, account.id, vault.dek_for(account.id), uid, day, payload.text, payload.prompt,
-                               payload.photo_id, payload.prompt_id)
+                               payload.photo_id, payload.prompt_id, payload.kind, payload.reference)
     response.status_code = 201 if new else 200
     return note
 
@@ -217,9 +230,14 @@ def add_note(payload: NoteIn, response: Response, account: Account, db: DbSessio
 def change_note(note_id: str, payload: NoteChangeIn, account: Account, db: DbSession) -> dict[str, Any]:
     uid = diary.check_note_id(note_id)
     dek = vault.dek_for(account.id)
+    extra: dict[str, Any] = {}
     if "photo_id" in payload.model_fields_set:
-        return diary.change_note(db, account.id, dek, uid, payload.text, payload.photo_id)
-    return diary.change_note(db, account.id, dek, uid, payload.text)
+        extra["photo_id"] = payload.photo_id
+    if "kind" in payload.model_fields_set:
+        extra["kind"] = payload.kind or ""
+    if "reference" in payload.model_fields_set:
+        extra["reference"] = payload.reference or ""
+    return diary.change_note(db, account.id, dek, uid, payload.text, **extra)
 
 
 @router.post("/notes/{note_id}/move", summary="Move a note to the day before or the day after its own")

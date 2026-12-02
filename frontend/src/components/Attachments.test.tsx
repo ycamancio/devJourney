@@ -1,5 +1,5 @@
 /**
- * The attachments of a day: the section with every kind, the menu "Anhängen" (without ffmpeg no video and no
+ * The attachments of a day: the section with every kind, the menu "Attach" (without ffmpeg no video and no
  * recording), uploading with its progress, a refusal and a second try with the same id, the size said before a byte
  * goes out, the HEVC question (yes, no, not asked when the server does not offer it), asking about a conversion only
  * while one runs and never after the page is left, the link check, deleting (asked first), a shared day read only, and
@@ -182,7 +182,7 @@ describe('the section', () => {
       item(5, 'pdf', { name: 'Omas Kürbissuppe.pdf' }),
     ])
     const section = box.querySelector('[data-attachments]')!
-    expect(section.querySelector('h2')!.textContent).toBe('Anhänge5')
+    expect(section.querySelector('h2')!.textContent).toBe('Attachments5')
     expect(all('.grid [data-attachment]').map((tile) => tile.getAttribute('data-kind'))).toEqual(['video', 'video', 'pdf'])
     expect(all('ul [data-attachment]').map((row) => row.getAttribute('data-kind'))).toEqual(['audio', 'link'])
     const video = box.querySelector(`[data-attachment="${hex(1)}"]`)!
@@ -209,8 +209,8 @@ describe('the section', () => {
 
   it('invites to add on an own day without any, and shows nothing on a day only read', async () => {
     await show([])
-    expect(box.textContent).toContain('Videos, Sprachaufnahmen, PDFs oder Links zu diesem Tag.')
-    expect(button('Anhängen')).toBeDefined()
+    expect(box.textContent).toContain('Videos, voice recordings, PDFs or links for this day. They stay here, not in the text.')
+    expect(button('Attach')).toBeDefined()
     act(() => root.unmount())
     await show([], { editable: false })
     expect(box.querySelector('[data-attachments]')).toBeNull()
@@ -225,9 +225,9 @@ describe('the section', () => {
 describe('the menu', () => {
   it('offers photos (when the page takes them), video, recording, PDF and link', async () => {
     await show([], { editable: true, onPhotos: () => undefined })
-    await click(button('Anhängen'))
-    expect(all('[role="menuitem"]').map((entry) => entry.textContent?.trim())).toEqual(['Fotos dazulegen', 'Video', 'Sprachaufnahme', 'PDF', 'Link'])
-    expect(document.activeElement?.textContent?.trim()).toBe('Fotos dazulegen')
+    await click(button('Attach'))
+    expect(all('[role="menuitem"]').map((entry) => entry.textContent?.trim())).toEqual(['Add photos', 'Video', 'Voice recording', 'PDF', 'Link'])
+    expect(document.activeElement?.textContent?.trim()).toBe('Add photos')
     expect(document.querySelector<HTMLInputElement>('[data-video-input]')!.accept).toBe('video/*')
     expect(document.querySelector<HTMLInputElement>('[data-pdf-input]')!.accept).toContain('application/pdf')
     expect(document.querySelector<HTMLInputElement>('[data-photos-input]')!.multiple).toBe(true)
@@ -239,7 +239,7 @@ describe('the menu', () => {
   it('leaves out video and recording when the server has no ffmpeg', async () => {
     limits = { video_max_mb: 500, other_max_mb: 100, ffmpeg: false }
     await show([])
-    await click(button('Anhängen'))
+    await click(button('Attach'))
     expect(all('[role="menuitem"]').map((entry) => entry.textContent?.trim())).toEqual(['PDF', 'Link'])
   })
 
@@ -265,7 +265,7 @@ describe('uploading', () => {
     expect(sent.headers['X-Nexdiary-Client']).toMatch(/^tab-/)
     await sent.progress(512, 2048)
     expect(document.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('25')
-    expect(document.querySelector('[data-upload]')!.textContent).toContain('Ort und Gerät nimmt nexdiary dabei heraus.')
+    expect(document.querySelector('[data-upload]')!.textContent).toContain('Uploading. devJourney takes out the place and the device on the way.')
     await sent.answer(201, item(7, 'video', { name: 'kastanien', codec: 'h264' }))
     await eventually(() => expect(document.querySelector('[data-upload]')).toBeNull())
     expect(box.querySelector(`[data-attachment="${hex(7)}"]`)).not.toBeNull()
@@ -287,8 +287,8 @@ describe('uploading', () => {
     // After three tries it says so, and a press on the button sends it again, still as the same upload.
     const problem = await until(() => document.querySelector('[data-upload-problem]'), 'the problem')
     expect(problem.getAttribute('data-upload-problem')).toBe('network')
-    expect(problem.textContent).toBe('Der Server ist nicht erreichbar.')
-    await click(button('Nochmal versuchen'))
+    expect(problem.textContent).toBe('The server cannot be reached.')
+    await click(button('Try again'))
     const fourth = await until(() => FakeXhr.all[3], 'the try by hand')
     expect(fourth.query.get('upload_id')).toBe(first.query.get('upload_id'))
     await fourth.answer(200, item(8, 'pdf', { name: 'Elternbrief.pdf' }))
@@ -301,9 +301,9 @@ describe('uploading', () => {
     await choose('[data-video-input]', [file('lang.mp4', 64)])
     for (let round = 0; round < 3; round++) await (await until(() => FakeXhr.all[round], `try ${round + 1}`)).answer(408, { detail: { code: 'upload_stalled', message: 'x' } })
     const problem = await until(() => document.querySelector('[data-upload-problem]'), 'the problem')
-    expect(problem.textContent).toBe('Die Verbindung hat zu lange gestockt. Versuch es noch einmal.')
+    expect(problem.textContent).toBe('The connection stalled for too long. Please try again.')
     expect(new Set(FakeXhr.all.map((xhr) => xhr.query.get('upload_id'))).size).toBe(1)
-    await click(button('Nochmal versuchen'))
+    await click(button('Try again'))
     const again = await until(() => FakeXhr.all[3], 'the try by hand')
     expect(again.query.get('upload_id')).toBe(FakeXhr.all[0].query.get('upload_id'))
     vi.restoreAllMocks()
@@ -311,12 +311,12 @@ describe('uploading', () => {
 
   it('says each refusal of the server in words and does not try a refusal again', async () => {
     const cases: [number, Record<string, unknown>, string][] = [
-      [422, { code: 'attachment_not_supported' }, 'Dieses Format nimmt nexdiary nicht an, oder die Datei lässt sich nicht lesen.'],
-      [422, { code: 'attachment_wrong_kind' }, 'Die Datei passt nicht zu dem, was du gewählt hast.'],
-      [409, { code: 'day_locked' }, 'Dieser Tag ist für immer verschlossen'],
-      [409, { code: 'storage_full', max_gb: 5 }, 'Dein Speicher ist voll (höchstens 5 GB).'],
-      [422, { code: 'attachments_per_day' }, 'An einem Tag gehen höchstens 50 Anhänge.'],
-      [413, { code: 'attachment_too_large', max_mb: 250 }, 'Die Datei ist zu groß, höchstens 250 MB.'],
+      [422, { code: 'attachment_not_supported' }, 'devJourney does not take this format, or the file cannot be read.'],
+      [422, { code: 'attachment_wrong_kind' }, 'The file does not match what you chose. A video under Video, please, a PDF under PDF.'],
+      [409, { code: 'day_locked' }, 'This day is locked for good and cannot be changed any more.'],
+      [409, { code: 'storage_full', max_gb: 5 }, 'Your storage is full (at most 5 GB).'],
+      [422, { code: 'attachments_per_day' }, 'A day takes at most 50 attachments.'],
+      [413, { code: 'attachment_too_large', max_mb: 250 }, 'The file is too large, at most 250 MB.'],
     ]
     for (const [status, detail, words] of cases) {
       FakeXhr.all = []
@@ -327,7 +327,7 @@ describe('uploading', () => {
       const problem = await until(() => document.querySelector('[data-upload-problem]'), String(detail.code))
       expect(problem.textContent).toContain(words)
       expect(FakeXhr.all).toHaveLength(1)
-      expect(button('Nochmal versuchen')).toBeUndefined()
+      expect(button('Try again')).toBeUndefined()
       act(() => root.unmount())
       box.remove()
       document.body.innerHTML = ''
@@ -337,18 +337,18 @@ describe('uploading', () => {
     await show([])
     await choose('[data-video-input]', [file('gross.mov', 251 * 1024 * 1024)])
     const problem = await until(() => document.querySelector('[data-upload-problem]'), 'the limit')
-    expect(problem.textContent).toBe('Die Datei ist zu groß, höchstens 250 MB.')
+    expect(problem.textContent).toBe('The file is too large, at most 250 MB.')
     expect(FakeXhr.all).toHaveLength(0)
   })
 
   it('says a file too large before it is sent, once the limits are known, and names the limit', async () => {
     limits = { video_max_mb: 1, other_max_mb: 1, ffmpeg: true }
     await show([])
-    await click(button('Anhängen'))
+    await click(button('Attach'))
     await choose('[data-pdf-input]', [file('dick.pdf', 2 * 1024 * 1024, 'application/pdf')])
     const problem = await until(() => document.querySelector('[data-upload-problem]'), 'the problem')
-    expect(problem.textContent).toBe('Die Datei ist zu groß, höchstens 1 MB.')
-    expect(document.querySelector('[data-upload]')!.parentElement!.textContent).toContain('Höchstens 1 MB je PDF. Zählt zu deinem Speicher.')
+    expect(problem.textContent).toBe('The file is too large, at most 1 MB.')
+    expect(document.querySelector('[data-upload]')!.parentElement!.textContent).toContain('At most 1 MB per PDF. Counts toward your storage.')
     expect(FakeXhr.all).toHaveLength(0)
   })
 
@@ -356,7 +356,7 @@ describe('uploading', () => {
     await show([])
     await choose('[data-video-input]', [file('lang.mp4', 4096)])
     const sent = await until(() => FakeXhr.all[0], 'the upload')
-    await click(button('Abbrechen'))
+    await click(button('Cancel'))
     expect(sent.aborted).toBe(true)
     expect(document.querySelector('[data-upload]')).toBeNull()
     expect(box.querySelectorAll('[data-attachment]')).toHaveLength(0)
@@ -375,18 +375,18 @@ describe('the HEVC question', () => {
     convertAnswer = item(6, 'video', { name: 'IMG_4021', codec: 'hevc', playable: false, status: 'queued' })
     await uploadHevc(true)
     const question = await until(() => document.querySelector('[data-hevc-question]'), 'the question')
-    expect(question.textContent).toContain('„IMG_4021“ ist im Format HEVC.')
-    await click(button('Umwandeln'))
+    expect(question.textContent).toContain('“IMG_4021” is in the HEVC format.')
+    await click(button('Convert'))
     await idle()
     expect(calls.filter((call) => call.method === 'POST' && call.url === `/api/attachments/${hex(6)}/convert`)).toHaveLength(1)
     expect(document.querySelector('[data-hevc-question]')).toBeNull()
-    expect(box.querySelector(`[data-attachment="${hex(6)}"] [data-converting]`)!.textContent).toContain('In der Warteschlange')
+    expect(box.querySelector(`[data-attachment="${hex(6)}"] [data-converting]`)!.textContent).toContain('Waiting in line')
   })
 
   it('leaves the video as it is on "So lassen"', async () => {
     await uploadHevc(true)
     await until(() => document.querySelector('[data-hevc-question]'), 'the question')
-    await click(button('So lassen'))
+    await click(button('Leave it'))
     await idle()
     expect(calls.some((call) => call.url.endsWith('/convert'))).toBe(false)
     expect(document.querySelector('[data-hevc-question]')).toBeNull()
@@ -411,15 +411,15 @@ describe('the HEVC question', () => {
     expect(player.hasAttribute('playsinline')).toBe(true)
     expect(player.getAttribute('poster')).toBe(`/api/attachments/${hex(6)}/preview`)
     expect(document.querySelector<HTMLAnchorElement>('a[download]')!.getAttribute('href')).toBe(`/api/attachments/${hex(6)}?download=1`)
-    expect(document.querySelector('[data-hevc-hint]')!.textContent).toContain('Dieses Video ist HEVC.')
-    await click(button('Jetzt in H.264 umwandeln'))
+    expect(document.querySelector('[data-hevc-hint]')!.textContent).toContain('This video is HEVC. It plays on iPhone, iPad and Mac, often not in Chrome or Firefox on Windows and Android.')
+    await click(button('Convert to H.264 now'))
     await idle()
-    expect(document.body.textContent).toContain('Wird gerade in H.264 umgewandelt (0 %). Bis dahin läuft das Original.')
+    expect(document.body.textContent).toContain('Being converted to H.264 right now (0 %). Until then the original plays.')
     act(() => root.unmount())
     await show([item(6, 'video', { codec: 'hevc', status: 'failed', can_convert: false })])
     await click(box.querySelector(`[data-attachment="${hex(6)}"] button`))
-    expect(document.querySelector('[data-convert-failed]')!.textContent).toBe('Das Umwandeln hat nicht geklappt. Das Original ist geblieben, wie es war.')
-    expect(button('Jetzt in H.264 umwandeln')).toBeUndefined()
+    expect(document.querySelector('[data-convert-failed]')!.textContent).toBe('Converting did not work. The original stayed as it was.')
+    expect(button('Convert to H.264 now')).toBeUndefined()
   })
 })
 
@@ -430,11 +430,11 @@ describe('asking how far the converting is', () => {
     await show([item(6, 'video', { codec: 'hevc', status: 'converting', progress: 5 })], { editable: true, pollMs: 3000 })
     const asked = () => calls.filter((call) => call.method === 'GET' && call.url === `/api/attachments?date=${DATE}`).length
     expect(asked()).toBe(0)
-    expect(box.querySelector('[data-converting]')!.textContent).toContain('Wird umgewandelt · 5 %')
+    expect(box.querySelector('[data-converting]')!.textContent).toContain('Converting · 5 %')
     await act(async () => vi.advanceTimersByTime(3000))
     await idle()
     expect(asked()).toBe(1)
-    expect(box.querySelector('[data-converting]')!.textContent).toContain('Wird umgewandelt · 40 %')
+    expect(box.querySelector('[data-converting]')!.textContent).toContain('Converting · 40 %')
     await act(async () => vi.advanceTimersByTime(3000))
     await idle()
     expect(asked()).toBe(2)
@@ -485,7 +485,7 @@ describe('asking less, and giving up', () => {
     expect([seen[0], seen[1], seen[2], seen[6], seen[14], seen[24], seen[34]]).toEqual([1, 1, 2, 3, 4, 5, 6])
     expect(seen.at(-1)).toBe(12)
     expect((await ticks(100)).at(-1)).toBe(12)
-    expect(box.querySelector('[data-converting]')!.textContent).toContain('In der Warteschlange')
+    expect(box.querySelector('[data-converting]')!.textContent).toContain('Waiting in line')
   })
 
   it('starts quick again when the video moves', async () => {
@@ -523,9 +523,9 @@ describe('the drawn first pages of PDFs', () => {
     const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AAAA')
     await show([item(5, 'pdf', { name: 'Elternbrief.pdf' }), item(4, 'pdf', { name: 'Speiseplan.pdf' })])
     await until(() => box.querySelectorAll('[data-kind="pdf"] img').length === 2, 'the first pages')
-    expect(box.querySelector(`[data-attachment="${hex(5)}"]`)!.textContent).toContain('PDF · 3 Seiten')
+    expect(box.querySelector(`[data-attachment="${hex(5)}"]`)!.textContent).toContain('PDF · 3 pages')
     expect(thumbCount()).toBe(2)
-    await click(box.querySelector(`[data-attachment="${hex(5)}"] button[aria-label="Anhang löschen"]`))
+    await click(box.querySelector(`[data-attachment="${hex(5)}"] button[aria-label="Delete attachment"]`))
     await click(document.querySelector('[data-remove-confirm]'))
     await idle()
     expect(thumbCount()).toBe(1)
@@ -537,18 +537,18 @@ describe('a link', () => {
   const submit = () => document.querySelector('[data-link-form] button[type="submit"]')
   async function openLink(): Promise<HTMLInputElement> {
     await show([])
-    await click(button('Anhängen'))
+    await click(button('Attach'))
     await click(button('Link'))
     return document.querySelector<HTMLInputElement>('[data-link-form] input[type="url"]')!
   }
 
   it('is checked before it is sent: http or https, a whole address, no name and password in it', async () => {
     const field = await openLink()
-    expect(document.querySelector('[data-link-form]')!.textContent).toContain('nexdiary ruft die Seite nicht auf. Sie öffnet sich erst, wenn du den Link antippst.')
+    expect(document.querySelector('[data-link-form]')!.textContent).toContain('devJourney does not visit the page. It opens only when you tap the link.')
     for (const wrong of ['strandbad.example.com', 'ftp://example.com/x', 'https://exa mple.com', 'https://user:pass@example.com/', 'javascript:alert(1)', 'https://localhost.']) {
       await type(field, wrong)
       await click(submit())
-      expect(document.querySelector('[data-link-invalid]')?.textContent, wrong).toBe('Bitte eine ganze Adresse mit http:// oder https://.')
+      expect(document.querySelector('[data-link-invalid]')?.textContent, wrong).toBe('Please a whole address with http:// or https://.')
     }
     expect(calls.some((call) => call.url === '/api/attachments/link')).toBe(false)
   })
@@ -580,12 +580,12 @@ describe('a link', () => {
 describe('deleting', () => {
   it('asks first, says what goes, and keeps it on "Behalten"', async () => {
     await show([item(2, 'audio', { name: 'Lied im Auto' })])
-    await click(box.querySelector(`[data-attachment="${hex(2)}"] button[aria-label="Anhang löschen"]`))
-    expect(document.body.textContent).toContain('„Lied im Auto“ verschwindet von diesem Tag und aus deinem Speicher.')
-    await click(button('Behalten'))
+    await click(box.querySelector(`[data-attachment="${hex(2)}"] button[aria-label="Delete attachment"]`))
+    expect(document.body.textContent).toContain('“Lied im Auto” leaves this day and your storage.')
+    await click(button('Keep'))
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
     expect(box.querySelector(`[data-attachment="${hex(2)}"]`)).not.toBeNull()
-    await click(box.querySelector(`[data-attachment="${hex(2)}"] button[aria-label="Anhang löschen"]`))
+    await click(box.querySelector(`[data-attachment="${hex(2)}"] button[aria-label="Delete attachment"]`))
     await click(document.querySelector('[data-remove-confirm]'))
     await idle()
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([`/api/attachments/${hex(2)}`])
@@ -594,7 +594,7 @@ describe('deleting', () => {
 
   it('offers no delete while a video converts', async () => {
     await show([item(6, 'video', { status: 'converting', progress: 10 })], { editable: true, pollMs: 60_000 })
-    expect(box.querySelector(`[data-attachment="${hex(6)}"] button[aria-label="Anhang löschen"]`)).toBeNull()
+    expect(box.querySelector(`[data-attachment="${hex(6)}"] button[aria-label="Delete attachment"]`)).toBeNull()
   })
 })
 
@@ -604,8 +604,8 @@ describe('a shared day', () => {
     const source = { owner: 2, date: DATE }
     await show([item(1, 'video', { has_preview: true }), item(2, 'audio'), item(5, 'pdf'), item(6, 'video', { status: 'converting', progress: 3 })], { source, pollMs: 3000 })
     await act(async () => vi.advanceTimersByTime(30_000))
-    expect(button('Anhängen')).toBeUndefined()
-    expect(box.querySelector('button[aria-label="Anhang löschen"]')).toBeNull()
+    expect(button('Attach')).toBeUndefined()
+    expect(box.querySelector('button[aria-label="Delete attachment"]')).toBeNull()
     expect(box.querySelector(`[data-attachment="${hex(1)}"] img`)!.getAttribute('src')).toBe(`/api/shared/2/${DATE}/attachments/${hex(1)}/preview`)
     expect(box.querySelector(`[data-attachment="${hex(2)}"] audio`)!.getAttribute('src')).toBe(`/api/shared/2/${DATE}/attachments/${hex(2)}`)
     await click(box.querySelector(`[data-attachment="${hex(1)}"] button`))
@@ -621,12 +621,12 @@ describe('the PDF reader', () => {
   it('opens on the first page and leafs through them', async () => {
     await show([item(5, 'pdf', { name: 'Elternbrief.pdf' })])
     await click(box.querySelector(`[data-attachment="${hex(5)}"] button`))
-    await until(() => document.body.textContent?.includes('Seite 1 von 3'), 'the reader')
-    await click(button('Nächste Seite'))
-    expect(document.body.textContent).toContain('Seite 2 von 3')
-    await click(button('Vorige Seite'))
-    expect(document.body.textContent).toContain('Seite 1 von 3')
-    expect(button('Vorige Seite')!.disabled).toBe(true)
+    await until(() => document.body.textContent?.includes('Page 1 of 3'), 'the reader')
+    await click(button('Next page'))
+    expect(document.body.textContent).toContain('Page 2 of 3')
+    await click(button('Previous page'))
+    expect(document.body.textContent).toContain('Page 1 of 3')
+    expect(button('Previous page')!.disabled).toBe(true)
     expect(document.querySelector<HTMLAnchorElement>('a[download]')!.getAttribute('href')).toBe(`/api/attachments/${hex(5)}?download=1`)
   })
 })

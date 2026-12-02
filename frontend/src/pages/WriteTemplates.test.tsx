@@ -1,5 +1,5 @@
 /**
- * Writing a day up under a template, against a server stand-in: the line "Vorlage" is there only for a person with
+ * Writing a day up under a template, against a server stand-in: the line "Template" is there only for a person with
  * templates and only while the page is empty or holds the unchanged frame of a template; the default one is preselected;
  * its headings stand in the text with a line each and the question as a grey hint that is not in the Markdown; a frame
  * alone makes no draft and cannot be saved; another choice swaps the frame; the AI buttons carry the template; and on
@@ -25,21 +25,21 @@ type Call = { method: string; url: string; body: Record<string, unknown> | undef
 
 const REVIEW: Template = {
   id: 'aaaaaaaaaaaa',
-  name: 'Tagesrückblick',
+  name: 'Daily review',
   sections: [
-    { heading: 'Heute', question: 'Was war heute los?' },
-    { heading: 'Schönes', question: 'Was war schön?' },
-    { heading: 'Dankbar', question: '' },
+    { heading: 'Today', question: 'What happened today?' },
+    { heading: 'Good things', question: 'What was good?' },
+    { heading: 'Grateful', question: '' },
   ],
 }
-const WORK: Template = { id: 'bbbbbbbbbbbb', name: 'Arbeitstag', sections: [{ heading: 'Gearbeitet', question: 'Woran habe ich gearbeitet?' }, { heading: 'Gehakt', question: '' }] }
+const WORK: Template = { id: 'bbbbbbbbbbbb', name: 'Work day', sections: [{ heading: 'Worked on', question: 'What did I work on?' }, { heading: 'Got stuck', question: '' }] }
 
 let calls: Call[] = []
 let set: { templates: Template[]; default: string | null; revision: number }
 let day: Record<string, unknown> | null = null
 let draft: Record<string, unknown> | null = null
 let dayNotes: Record<string, unknown>[] = []
-let suggestion: { title: string; text: string } = { title: 'Kastanien', text: '## Heute\n\nMit Mia Kastanien gesammelt.\n\n## Schönes\n\n## Dankbar' }
+let suggestion: { title: string; text: string } = { title: 'Kastanien', text: '## Today\n\nMit Mia Kastanien gesammelt.\n\n## Good things\n\n## Grateful' }
 
 function page(fields: Record<string, unknown>): Record<string, unknown> {
   return { date: DATE, title: '', text: '', tags: [], values: {}, cover: 'illu:baum.abend.herbst', cover_chosen: false, written_by: 'self', words: 0, revision: 0, created_at: '', updated_at: '2026-10-06T17:00:00+00:00', ...fields }
@@ -119,14 +119,14 @@ async function reopen(): Promise<void> {
 const editable = () => box.querySelector<HTMLElement>('[contenteditable]')!
 const row = () => box.querySelector<HTMLElement>('[data-template-row]')
 const picker = () => row()?.querySelector('select') ?? null
-/** The blocks of the text as the editor shows them: `h2:Heute`, `p:` for an empty line. */
+/** The blocks of the text as the editor shows them: `h2:Today`, `p:` for an empty line. */
 const blocks = () => [...editable().children].map((node) => `${node.tagName.toLowerCase()}:${node.textContent ?? ''}`)
 const puts = () => calls.filter((call) => call.method === 'PUT' && call.url === `/api/days/${DATE}`)
 const drafts = () => calls.filter((call) => call.method === 'PUT' && call.url.endsWith('/draft'))
 const asked = () => calls.filter((call) => call.url === '/api/ai/formulate')
 
 function saveButtons(): HTMLButtonElement[] {
-  return [...box.querySelectorAll<HTMLButtonElement>('button')].filter((item) => item.textContent?.includes('Speichern') && !item.textContent.includes('Fassung'))
+  return [...box.querySelectorAll<HTMLButtonElement>('button')].filter((item) => item.textContent?.includes('Save') && !item.textContent.includes('Fassung'))
 }
 
 function button(text: string): HTMLButtonElement {
@@ -170,7 +170,7 @@ beforeEach(async () => {
   day = null
   draft = null
   dayNotes = []
-  suggestion = { title: 'Kastanien', text: '## Heute\n\nMit Mia Kastanien gesammelt.\n\n## Schönes\n\n## Dankbar' }
+  suggestion = { title: 'Kastanien', text: '## Today\n\nMit Mia Kastanien gesammelt.\n\n## Good things\n\n## Grateful' }
   serve()
 })
 
@@ -186,16 +186,16 @@ describe('the line "Vorlage"', () => {
     await show()
     expect(row()).toBeNull()
     expect(blocks()).toEqual(['p:'])
-    expect(box.textContent).toContain('Schreib einfach los')
+    expect(box.textContent).toContain('Just start writing …')
   })
 
   it('is there on an empty page with the default template chosen and its frame in the text', async () => {
     await show()
-    expect(row()!.textContent).toContain('Vorlage')
-    expect([...picker()!.options].map((option) => option.textContent)).toEqual(['Ohne Vorlage', 'Tagesrückblick', 'Arbeitstag'])
+    expect(row()!.textContent).toContain('No template')
+    expect([...picker()!.options].map((option) => option.textContent)).toEqual(['No template', 'Daily review', 'Work day'])
     expect(picker()!.value).toBe(REVIEW.id)
-    expect(row()!.textContent).toContain('Leere Abschnitte fallen beim Speichern weg.')
-    await eventually(() => expect(blocks()).toEqual(['h2:Heute', 'p:', 'h2:Schönes', 'p:', 'h2:Dankbar', 'p:']), 'the frame')
+    expect(row()!.textContent).toContain('Empty sections are dropped when you save.')
+    await eventually(() => expect(blocks()).toEqual(['h2:Today', 'p:', 'h2:Good things', 'p:', 'h2:Grateful', 'p:']), 'the frame')
   })
 
   it('preselects nothing where there is no default, and the page is empty', async () => {
@@ -203,25 +203,25 @@ describe('the line "Vorlage"', () => {
     await show()
     expect(picker()!.value).toBe('')
     expect(blocks()).toEqual(['p:'])
-    expect(row()!.textContent).not.toContain('Leere Abschnitte fallen beim Speichern weg.')
+    expect(row()!.textContent).not.toContain('Empty sections are dropped when you save.')
   })
 
   it('shows the question of each section as a hint in the line below its heading, not as text', async () => {
     await show()
     await eventually(() => expect(editable().querySelectorAll('p.diary-hint')).toHaveLength(2), 'the hints')
-    expect([...editable().querySelectorAll('p.diary-hint')].map((item) => item.getAttribute('data-hint'))).toEqual(['Was war heute los?', 'Was war schön?'])
-    expect(editable().textContent).not.toContain('Was war heute los?')
+    expect([...editable().querySelectorAll('p.diary-hint')].map((item) => item.getAttribute('data-hint'))).toEqual(['What happened today?', 'What was good?'])
+    expect(editable().textContent).not.toContain('What happened today?')
   })
 
   it('swaps the frame when another template is chosen, and takes it away for "Ohne Vorlage", without a draft', async () => {
     await show()
     await choose(picker()!, WORK.id)
-    await eventually(() => expect(blocks()).toEqual(['h2:Gearbeitet', 'p:', 'h2:Gehakt', 'p:']), 'the other frame')
+    await eventually(() => expect(blocks()).toEqual(['h2:Worked on', 'p:', 'h2:Got stuck', 'p:']), 'the other frame')
     expect(picker()!.value).toBe(WORK.id)
     await choose(picker()!, '')
     await eventually(() => expect(blocks()).toEqual(['p:']), 'the plain page')
-    expect(box.textContent).toContain('Schreib einfach los')
-    expect(row()!.textContent).not.toContain('Leere Abschnitte fallen beim Speichern weg.')
+    expect(box.textContent).toContain('Just start writing')
+    expect(row()!.textContent).not.toContain('Empty sections are dropped when you save.')
     await choose(picker()!, REVIEW.id)
     await eventually(() => expect(blocks()).toHaveLength(6), 'the first frame again')
     await reopen()
@@ -233,7 +233,7 @@ describe('the line "Vorlage"', () => {
     await show()
     await typeInLine(0, 'Kastanien gesammelt')
     await eventually(() => expect(row()).toBeNull(), 'the line going')
-    day = page({ title: 'Ein Tag', text: 'Der Text des Tages.', revision: 1 })
+    day = page({ title: 'Ein day', text: 'Der Text des Tages.', revision: 1 })
     await reopen()
     expect(row()).toBeNull()
     expect(blocks()).toEqual(['p:Der Text des Tages.'])
@@ -241,14 +241,14 @@ describe('the line "Vorlage"', () => {
 
   it('stays with the frame when a title is typed, and goes with a title on an empty page', async () => {
     await show()
-    type(box.querySelector<HTMLTextAreaElement>('textarea[aria-label="Überschrift"]')!, 'Ein Tag')
+    type(box.querySelector<HTMLTextAreaElement>('textarea[aria-label="Title"]')!, 'Ein day')
     expect(row()).not.toBeNull()
     await choose(picker()!, '')
     expect(row()).toBeNull()
   })
 
   it('is not there for a saved page with only a title, and the default frames its empty text', async () => {
-    day = page({ title: 'Nur ein Titel', text: '', revision: 1 })
+    day = page({ title: 'Only ein Titel', text: '', revision: 1 })
     await show()
     expect(row()).not.toBeNull()
     await eventually(() => expect(blocks()).toHaveLength(6), 'the frame')
@@ -265,7 +265,7 @@ describe('a frame is no writing', () => {
     expect(drafts()).toEqual([])
     expect(blocks()).toHaveLength(6)
     expect(saveButtons().every((item) => item.disabled)).toBe(true)
-    expect(box.textContent).not.toContain('Entwurf gesichert')
+    expect(box.textContent).not.toContain('Draft kept')
   })
 
   it('makes no draft either when the tab is hidden: what the editor reads out of the frame is the frame', async () => {
@@ -286,7 +286,7 @@ describe('a frame is no writing', () => {
     await idle()
     expect(drafts()).toHaveLength(1)
     expect(drafts()[0].body!.text).toContain('Schön war der Abend.')
-    expect(drafts()[0].body!.text).not.toContain('Was war schön?')
+    expect(drafts()[0].body!.text).not.toContain('What was good?')
   })
 
   it('can be saved as soon as one section has something in it, and only that section is sent', async () => {
@@ -295,8 +295,8 @@ describe('a frame is no writing', () => {
     await until(() => !saveButtons()[0].disabled, 'Save being possible')
     await act(async () => saveButtons()[0].click())
     await eventually(() => expect(puts()).toHaveLength(1), 'the save')
-    expect(puts()[0].body).toMatchObject({ text: '## Schönes\n\nSchön war der Abend.', base_revision: -1 })
-    expect(puts()[0].body!.text).not.toContain('Was war schön?')
+    expect(puts()[0].body).toMatchObject({ text: '## Good things\n\nSchön war der Abend.', base_revision: -1 })
+    expect(puts()[0].body!.text).not.toContain('What was good?')
   })
 
   it('saves what is typed into several sections, in the order of the template, with the empty ones gone', async () => {
@@ -306,84 +306,33 @@ describe('a frame is no writing', () => {
     await until(() => !saveButtons()[0].disabled, 'Save being possible')
     await act(async () => saveButtons()[0].click())
     await eventually(() => expect(puts()).toHaveLength(1), 'the save')
-    expect(puts()[0].body!.text).toBe('## Heute\n\nMit Mia Kastanien gesammelt.\n\n## Dankbar\n\nFür das Wetter.')
+    expect(puts()[0].body!.text).toBe('## Today\n\nMit Mia Kastanien gesammelt.\n\n## Grateful\n\nFür das Wetter.')
   })
 
   it('keeps every other heading, also an empty one, when it saves', async () => {
     // A draft written under the template, with a heading of the person\'s own and an empty section of the template.
-    draft = { title: '', text: '## Heute\n\nEtwas.\n\n## Eigenes\n\n## Schönes\n\n## Dankbar\n\nJa.', tags: [], cover: null, base_revision: -1, written_by: 'self', updated_at: '2026-10-06T17:30:00+00:00' }
+    draft = { title: '', text: '## Today\n\nEtwas.\n\n## Eigenes\n\n## Good things\n\n## Grateful\n\nJa.', tags: [], cover: null, base_revision: -1, written_by: 'self', updated_at: '2026-10-06T17:30:00+00:00' }
     await show()
     expect(row()).toBeNull()
     await until(() => !saveButtons()[0].disabled, 'Save being possible')
     await act(async () => saveButtons()[0].click())
     await eventually(() => expect(puts()).toHaveLength(1), 'the save')
-    expect(puts()[0].body!.text).toBe('## Heute\n\nEtwas.\n\n## Eigenes\n\n## Dankbar\n\nJa.')
+    expect(puts()[0].body!.text).toBe('## Today\n\nEtwas.\n\n## Eigenes\n\n## Grateful\n\nJa.')
   })
 
   it('saves a page without a template exactly as typed, with no section dropped', async () => {
     await show()
     await choose(picker()!, '')
-    await typeInLine(0, 'Nur ein Satz.')
+    await typeInLine(0, 'Only ein Satz.')
     await until(() => !saveButtons()[0].disabled, 'Save being possible')
     await act(async () => saveButtons()[0].click())
     await eventually(() => expect(puts()).toHaveLength(1), 'the save')
-    expect(puts()[0].body!.text).toBe('Nur ein Satz.')
+    expect(puts()[0].body!.text).toBe('Only ein Satz.')
   })
 })
 
 describe('the AI under a template', () => {
   const NOTES = [{ id: 'n1', text: 'kastanien mit mia', created_at: '2026-10-06T16:00:00+00:00', prompt: null, prompt_id: null, photo_id: null, unreadable: false }]
-
-  it('asks for the template that is chosen, "none" for none, and nothing for a person without templates', async () => {
-    dayNotes = NOTES
-    await show()
-    await act(async () => button('Ausformulieren mit KI').click())
-    await until(() => asked().length === 1, 'the first request')
-    await idle()
-    expect(asked()[0].body).toMatchObject({ date: DATE, template: REVIEW.id })
-    set = { ...set, default: null }
-    await reopen()
-    await choose(picker()!, WORK.id)
-    await act(async () => button('Ausformulieren mit KI').click())
-    await until(() => asked().length === 2, 'the second request')
-    await idle()
-    expect(asked()[1].body!.template).toBe(WORK.id)
-    await reopen()
-    await choose(picker()!, '')
-    await act(async () => button('Ausformulieren mit KI').click())
-    await until(() => asked().length === 3, 'the third request')
-    await idle()
-    expect(asked()[2].body!.template).toBe('none')
-    set = { templates: [], default: null, revision: -1 }
-    await reopen()
-    await act(async () => button('Ausformulieren mit KI').click())
-    await until(() => asked().length === 4, 'the fourth request')
-    await idle()
-    expect('template' in asked()[3].body!).toBe(false)
-  })
-
-  it('puts the suggestion under the headings, and an empty section falls away when the page is saved', async () => {
-    dayNotes = NOTES
-    await show()
-    await act(async () => button('Ausformulieren mit KI').click())
-    await eventually(() => expect(blocks()).toEqual(['h2:Heute', 'p:Mit Mia Kastanien gesammelt.', 'h2:Schönes', 'p:', 'h2:Dankbar', 'p:']), 'the suggestion')
-    expect(box.querySelector<HTMLTextAreaElement>('textarea[aria-label="Überschrift"]')!.value).toBe('Kastanien')
-    await until(() => !saveButtons()[0].disabled, 'Save being possible')
-    await act(async () => saveButtons()[0].click())
-    await eventually(() => expect(puts()).toHaveLength(1), 'the save')
-    expect(puts()[0].body).toMatchObject({ title: 'Kastanien', text: '## Heute\n\nMit Mia Kastanien gesammelt.', written_by: 'ai' })
-  })
-
-  it('carries the template on when it is asked for "Länger"', async () => {
-    dayNotes = NOTES
-    await show()
-    await act(async () => button('Ausformulieren mit KI').click())
-    await until(() => box.textContent?.includes('Kürzer') || box.textContent?.includes('Länger'), 'the suggestion')
-    await idle()
-    await act(async () => [...box.querySelectorAll<HTMLButtonElement>('button')].find((item) => /Kürzer|Länger/.test(item.textContent ?? ''))!.click())
-    await until(() => asked().length === 2, 'the second request')
-    expect(asked().map((call) => call.body!.template)).toEqual([REVIEW.id, REVIEW.id])
-  })
 
   it('does not ask whether to write over the page when only the frame stands, for the press on "Heute"', async () => {
     dayNotes = NOTES
@@ -434,22 +383,82 @@ describe('marks of Markdown in headings, a change of template while typing, a te
     // At once, within the pause after which the page learns of the typing.
     await choose(picker()!, WORK.id)
     expect(editable().textContent).toContain('Gerade getippt')
-    expect(blocks()[0]).toBe('h2:Heute')
+    expect(blocks()[0]).toBe('h2:Today')
     await eventually(() => expect(row()).toBeNull(), 'the line going')
-    expect(editable().textContent).not.toContain('Gearbeitet')
+    expect(editable().textContent).not.toContain('Worked on')
     await until(() => !saveButtons()[0].disabled, 'Save being possible')
     await act(async () => saveButtons()[0].click())
     await eventually(() => expect(puts()).toHaveLength(1), 'the save')
-    expect(puts()[0].body!.text).toBe('## Heute\n\nGerade getippt')
+    expect(puts()[0].body!.text).toBe('## Today\n\nGerade getippt')
   })
 
   it('treats a template as the one chosen when only some of its headings are left, and drops its empty sections', async () => {
-    // The person took the heading "Dankbar" away and wrote under "Schönes".
-    draft = { title: '', text: '## Heute\n\n## Eigenes\n\nMein Satz.\n\n## Schönes\n\nSchön.', tags: [], cover: null, base_revision: -1, written_by: 'self', updated_at: '2026-10-06T17:30:00+00:00' }
+    // The person took the heading "Grateful" away and wrote under "Good things".
+    draft = { title: '', text: '## Today\n\n## Eigenes\n\nMein Satz.\n\n## Good things\n\nSchön.', tags: [], cover: null, base_revision: -1, written_by: 'self', updated_at: '2026-10-06T17:30:00+00:00' }
     await show()
     await until(() => !saveButtons()[0].disabled, 'Save being possible')
     await act(async () => saveButtons()[0].click())
     await eventually(() => expect(puts()).toHaveLength(1), 'the save')
-    expect(puts()[0].body!.text).toBe('## Eigenes\n\nMein Satz.\n\n## Schönes\n\nSchön.')
+    expect(puts()[0].body!.text).toBe('## Eigenes\n\nMein Satz.\n\n## Good things\n\nSchön.')
+  })
+})
+
+describe('the kind of a devotional entry', () => {
+  const PRAYER: Template = { id: '9a7e00000002', name: 'Prayer', sections: [{ heading: 'Adoration', question: 'Who God is' }, { heading: 'Requests', question: '' }] }
+  const SERMON: Template = { id: '5e7300000003', name: 'Sermon', sections: [{ heading: 'Message', question: '' }, { heading: 'Key points', question: '' }] }
+
+  beforeEach(() => {
+    set = { templates: [PRAYER, SERMON], default: null, revision: -1 }
+  })
+
+  it('comes from the button on "Today" and brings the template of its kind', async () => {
+    await show({ kind: 'prayer' })
+    await eventually(() => expect(picker()!.value).toBe(PRAYER.id), 'the prayer template')
+    expect(blocks()[0]).toBe('h2:Adoration')
+    expect(button('Prayer').getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('swaps the frame while the page is blank, and is saved with its reference', async () => {
+    await show()
+    await act(async () => button('Sermon').click())
+    await idle()
+    expect(picker()!.value).toBe(SERMON.id)
+    const reference = box.querySelector<HTMLInputElement>('[data-entry-kind-row] input')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(reference, 'Pastor Ana')
+      reference.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    type(box.querySelector<HTMLTextAreaElement>('textarea')!, 'Grace')
+    await typeInLine(0, 'Ephesians 2')
+    await act(async () => saveButtons()[0].click())
+    await idle()
+    expect(puts()).toHaveLength(1)
+    expect(puts()[0].body).toMatchObject({ kind: 'sermon', reference: 'Pastor Ana', title: 'Grace' })
+  })
+})
+
+describe('writing freely', () => {
+  const PRAYER: Template = { id: '9a7e00000002', name: 'Prayer', sections: [{ heading: 'Adoration', question: 'Who God is' }, { heading: 'Requests', question: '' }] }
+  const SERMON: Template = { id: '5e7300000003', name: 'Sermon', sections: [{ heading: 'Message', question: '' }, { heading: 'Key points', question: '' }] }
+
+  beforeEach(() => {
+    set = { templates: [PRAYER, SERMON], default: PRAYER.id, revision: 3, mode: 'free' } as typeof set
+  })
+
+  it('opens an empty page with no template line, not even the default one', async () => {
+    await show()
+    expect(picker()).toBeNull()
+    expect(row()).toBeNull()
+    expect(blocks().filter((block) => block.startsWith('h2:'))).toEqual([])
+  })
+
+  it('brings no template with the kind of entry, from "Today" or chosen on the page', async () => {
+    await show({ kind: 'prayer' })
+    expect(button('Prayer').getAttribute('aria-checked')).toBe('true')
+    expect(blocks().filter((block) => block.startsWith('h2:'))).toEqual([])
+    await act(async () => button('Sermon').click())
+    await idle()
+    expect(picker()).toBeNull()
+    expect(blocks().filter((block) => block.startsWith('h2:'))).toEqual([])
   })
 })

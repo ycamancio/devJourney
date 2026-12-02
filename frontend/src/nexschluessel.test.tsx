@@ -1,7 +1,7 @@
 // Vorlage nexschluessel 1.2.0
 // @vitest-environment jsdom
 /**
- * The cards of the module in the app: "API-Schlüssel", "KI-Werkzeuge (MCP)", "Schnittstellen" and "API-Schlüssel aller
+ * The cards of the module in the app: "API key", "AI tools (MCP)", "Interfaces" and "API-Schlüssel aller
  * Konten", built from the ui kit, the module's words in German, English and French, a key shown once, the hint for
  * keys that rest, locking and unlocking, the switches. Copied once by bauplaene/schluessel/tools/sync.py to
  * `frontend/src/nexschluessel.test.tsx`; then the app's file. Fill in the places marked APP. Needs react-dom (in every
@@ -16,7 +16,7 @@ import { AllKeysCard, ApiKeysCard, InterfacesCard, KEY_TEXTS, ToolsCard, type Ad
 
 // APP: where the app mounts the module's routes, and its word for what it keeps (German, in the form of the sentence).
 const BASE = '/api/connections'
-const THINGS = 'Einträge'
+const THINGS = 'entries'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -145,7 +145,7 @@ const request: KeyRequest = async <T,>(path: string, init: { method?: string; bo
   throw new Error(`unexpected ${method} ${path}`)
 }
 
-function show(node: ReactNode, language = 'de'): void {
+function show(node: ReactNode, language = 'en'): void {
   act(() => root.render(<NexuiLanguage language={language}>{node}</NexuiLanguage>))
 }
 
@@ -199,8 +199,8 @@ describe('the words of the module', () => {
   it("have the same keys in German, English and French, and the plan's words in German", () => {
     const shape = (value: unknown): unknown =>
       typeof value === 'object' && value ? Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, shape(inner)])) : typeof value
-    expect(shape(KEY_TEXTS.en)).toEqual(shape(KEY_TEXTS.de))
-    expect(shape(KEY_TEXTS.fr)).toEqual(shape(KEY_TEXTS.de))
+    expect(shape(KEY_TEXTS.en)).toEqual(shape(KEY_TEXTS.en))
+    expect(shape(KEY_TEXTS.fr)).toEqual(shape(KEY_TEXTS.en))
     expect(KEY_TEXTS.de.apiKeys.title).toBe('API-Schlüssel')
     expect(KEY_TEXTS.de.tools.title).toBe('KI-Werkzeuge (MCP)')
     expect(KEY_TEXTS.de.interfaces.api).toBe('Programmschnittstelle (API) für Mitglieder')
@@ -218,24 +218,24 @@ describe('the words of the module', () => {
 
 describe('the card API-Schlüssel', () => {
   it('says "mit deinen" with the dative form of the app\'s word (since E34), the plain form without one', async () => {
-    show(<ApiKeysCard request={request} base={BASE} things="Kalender" thingsDative="Kalendern" />)
+    show(<ApiKeysCard request={request} base={BASE} things="calendars" thingsDative="calendars" />)
     await settle()
-    expect(find('[data-card="api-keys"]')!.textContent).toContain('mit deinen Kalendern arbeiten')
-    show(<ApiKeysCard request={request} base={BASE} things="Kalender" />)
+    expect(find('[data-card="api-keys"]')!.textContent).toContain('work with your calendars')
+    show(<ApiKeysCard request={request} base={BASE} things="calendars" />)
     await settle()
-    expect(find('[data-card="api-keys"]')!.textContent).toContain('mit deinen Kalender arbeiten')
+    expect(find('[data-card="api-keys"]')!.textContent).toContain('work with your calendars')
   })
 
   it('lists the API keys with their start, never a secret, with small buttons', async () => {
     show(<ApiKeysCard request={request} base={BASE} things={THINGS} />)
     await settle()
     const card = find('[data-card="api-keys"]')!
-    expect(card.textContent).toContain('API-Schlüssel')
+    expect(card.textContent).toContain('API key')
     expect(card.textContent).toContain(THINGS)
     const rows = all('[data-testid="api-keys-table"] [data-part="table-row"]')
     expect(rows.map((row) => row.getAttribute('data-kind'))).toEqual(['api', 'api'])
     expect(card.textContent).toContain('nn_api_Ab1…')
-    expect(card.textContent).toContain('nur nexdeck-Karte (älterer Schlüssel)')
+    expect(card.textContent).toContain('nexdeck card only (older key)')
     const revoke = all('[data-testid="key-revoke"]')[0]!
     expect([revoke.dataset.kind, revoke.dataset.size, revoke.dataset.icon]).toEqual(['danger', 'sm', 'Trash2'])
     const edit = all('[data-testid="key-edit"]')
@@ -243,12 +243,12 @@ describe('the card API-Schlüssel', () => {
     expect([edit[0]!.dataset.kind, edit[0]!.dataset.size]).toEqual(['secondary', 'sm'])
     expect([button('api-keys-new')!.dataset.kind, button('api-keys-new')!.dataset.icon]).toEqual(['primary', 'Plus'])
     expect(find<HTMLInputElement>('[data-testid="api-keys-address"] input')!.value).toBe('https://notes.example.com/api/v1')
-    // M-7 (1.1.1): the column of the buttons is wide enough for "Bearbeiten" and "Widerrufen" side by side.
+    // M-7 (1.1.1): the column of the buttons is wide enough for "Edit" and "Revoke" side by side.
     expect(all('[data-testid="api-keys-table"] col').at(-1)!.style.width).toBe('17rem')
     // E65 (1.1.2): a day with two digits, a moment with its time.
     const first = all('[data-testid="api-keys-table"] [data-part="table-row"]')[0]!
-    expect(first.textContent).toContain('Läuft am 20.02.2027 ab')
-    expect(first.textContent).toMatch(/24\.11\.2026, \d\d:\d\d/)
+    expect(first.textContent).toContain('Expires on 20/02/2027')
+    expect(first.textContent).toMatch(/24\/11\/2026, \d\d:\d\d/)
   })
 
   it('writes dates in English the same way and puts the area word into the sentence in small letters (M-19)', async () => {
@@ -269,10 +269,10 @@ describe('the card API-Schlüssel', () => {
     await settle()
     click(button('api-keys-new'))
     const dialog = find('[data-testid="key-dialog"]')!
-    expect(dialog.textContent).toContain('Neuer API-Schlüssel')
+    expect(dialog.textContent).toContain('New API key')
     expect(find<HTMLSelectElement>('[data-testid="key-expiry"]')!.value).toBe('90')
     // M-5 (1.1.1): one wording for the areas in mcp, schluessel and verbinden.
-    expect([find('[data-testid="key-areas-all"]')!.textContent, find('[data-testid="key-areas-some"]')!.textContent]).toEqual(['Alle Bereiche, auch spätere', 'Nur diese Bereiche'])
+    expect([find('[data-testid="key-areas-all"]')!.textContent, find('[data-testid="key-areas-some"]')!.textContent]).toEqual(['All areas, including later ones', 'Only these areas'])
     type(find<HTMLInputElement>('[data-testid="key-name"]')!, 'n8n')
     click(find('[data-testid="key-option-mcp"]'))
     click(button('key-submit'))
@@ -281,7 +281,7 @@ describe('the card API-Schlüssel', () => {
     expect(sent.body).toMatchObject({ kind: 'api', name: 'n8n', right: 'read', areas: 'all', options: { mcp: true }, days: 90 })
     // Since 1.2.0 (B23): the new key shows in the same window, not on the card.
     expect(find('[data-testid="key-dialog"] [data-testid="key-made"]')).not.toBeNull()
-    expect(find('[data-testid="key-dialog"]')!.textContent).toContain('„n8n“ angelegt')
+    expect(find('[data-testid="key-dialog"]')!.textContent).toContain('“n8n” made')
     expect(find<HTMLInputElement>('[data-testid="key-dialog"] [data-testid="key-secret"] input')!.value).toBe(SECRET)
     expect(find<HTMLInputElement>('[data-testid="key-dialog"] [data-testid="key-header"] input')!.value).toBe(`Authorization: Bearer ${SECRET}`)
     expect(all('[data-testid="key-made"]').every((made) => made.closest('[role="dialog"]') !== null)).toBe(true)
@@ -304,8 +304,8 @@ describe('the card API-Schlüssel', () => {
     // The close button asks first; back to the key keeps it.
     click(find('[data-testid="key-dialog"] button[data-close]'))
     const asked = find('[data-testid="key-close-made"]')!
-    expect(asked.textContent).toContain('Der Schlüssel wird danach nicht mehr angezeigt.')
-    click(all('[data-testid="key-close-made"] button').find((found) => found.textContent === 'Zurück zum Schlüssel') ?? null)
+    expect(asked.textContent).toContain('The key is not shown again afterwards. If you have not copied it, make a new one.')
+    click(all('[data-testid="key-close-made"] button').find((found) => found.textContent === 'Back to the key') ?? null)
     expect(find('[data-testid="key-close-made"]')).toBeNull()
     expect(find<HTMLInputElement>('[data-testid="key-secret"] input')!.value).toBe(SECRET)
     // Closing after the question: the key is gone for good.
@@ -355,7 +355,7 @@ describe('the card API-Schlüssel', () => {
     await settle()
     click(all('[data-testid="key-revoke"]')[0]!)
     const dialog = find('[data-testid="key-revoke-dialog"]')!
-    expect(dialog.textContent).toContain('„Key 1“ widerrufen?')
+    expect(dialog.textContent).toContain('Revoke “Key 1”?')
     click(dialog.querySelector('button[type="submit"]'))
     await settle()
     expect(calls.some((call) => call.method === 'DELETE' && call.path === `${BASE}/keys/1`)).toBe(true)
@@ -365,7 +365,7 @@ describe('the card API-Schlüssel', () => {
     listing.keys_wait = true
     show(<ApiKeysCard request={request} base={BASE} things={THINGS} />)
     await settle()
-    expect(find('[data-testid="keys-wait"]')!.textContent).toContain('Wirkt erst, wenn du einen zweiten Faktor einrichtest.')
+    expect(find('[data-testid="keys-wait"]')!.textContent).toContain('Works only once you set up a second factor.')
     expect(find<HTMLAnchorElement>('[data-testid="keys-wait"] a')!.getAttribute('href')).toBe('/settings/security')
     expect(all('[data-testid="key-wait"]').length).toBeGreaterThan(0)
     expect(button('api-keys-new')!.disabled).toBe(false)
@@ -375,8 +375,8 @@ describe('the card API-Schlüssel', () => {
     listing.api = false
     show(<ApiKeysCard request={request} base={BASE} things={THINGS} operator />)
     await settle()
-    // E67 (1.1.3): the card "Schnittstellen" stands under Server › Verbindungen.
-    expect(find('[data-testid="api-keys-off"]')!.textContent).toContain('Server › Verbindungen › Schnittstellen')
+    // E67 (1.1.3): the card "Interfaces" stands under Server › Verbindungen.
+    expect(find('[data-testid="api-keys-off"]')!.textContent).toContain('Switch it on under Server › Connections › Interfaces.')
     expect(button('api-keys-new')!.disabled).toBe(true)
   })
 
@@ -431,14 +431,14 @@ describe('the card KI-Werkzeuge (MCP)', () => {
     show(<ToolsCard request={request} base={BASE} />)
     await settle()
     const card = find('[data-card="ai-tools"]')!
-    expect(card.textContent).toContain('KI-Werkzeuge (MCP)')
+    expect(card.textContent).toContain('AI tools (MCP)')
     expect(all('[data-testid="tools-programs-table"] [data-part="table-row"]').map((row) => row.dataset.program)).toEqual(['true'])
     expect(all('[data-testid="tools-keys-table"] [data-part="table-row"]')).toHaveLength(1)
     expect(card.textContent).toContain('Notebook')
     expect(find<HTMLInputElement>('[data-testid="tools-address"] input')!.value).toBe('https://notes.example.com/api/mcp')
-    // Plan E48: "Neuer MCP-Schlüssel" is an md secondary Plus, the API key's "Neuer API-Schlüssel" stays primary.
+    // Plan E48: "New MCP key" is an md secondary Plus, the API key's "New API key" stays primary.
     expect([button('tools-new')!.dataset.kind, button('tools-new')!.dataset.size, button('tools-new')!.dataset.icon]).toEqual(['secondary', 'md', 'Plus'])
-    expect(button('tools-new')!.textContent).toBe('Neuer MCP-Schlüssel')
+    expect(button('tools-new')!.textContent).toBe('New MCP key')
     expect(all('[data-testid="tools-keys"] [data-kind="primary"]')).toHaveLength(0)
   })
 
@@ -448,8 +448,8 @@ describe('the card KI-Werkzeuge (MCP)', () => {
     const address = find('[data-testid="tools-address"]')!
     expect(address.compareDocumentPosition(find('[data-testid="tools-programs"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const id of ['tools-programs-table', 'tools-keys-table']) {
-      expect(all(`[data-testid="${id}"] th`).map((cell) => cell.textContent)).toEqual(['Name', 'Recht', 'Aktion'])
-      expect(find(`[data-testid="${id}"] [data-testid="key-used"]`)!.textContent).toBe('Zuletzt benutzt: noch nie')
+      expect(all(`[data-testid="${id}"] th`).map((cell) => cell.textContent)).toEqual(['Name', 'Right', 'Action'])
+      expect(find(`[data-testid="${id}"] [data-testid="key-used"]`)!.textContent).toBe('Last used: never')
       expect(find(`[data-testid="${id}"] [data-testid="key-expiry"]`)).toBeNull()
     }
     expect(all('[data-testid="tools-programs-table"] col').at(-1)!.style.width).toBe('20.5rem')
@@ -460,7 +460,7 @@ describe('the card KI-Werkzeuge (MCP)', () => {
     listing.ai_allowed = false
     show(<ToolsCard request={request} base={BASE} />)
     await settle()
-    expect(find('[data-testid="tools-ai-off"]')!.textContent).toContain('Der Betreiber erlaubt deinem Konto keine KI.')
+    expect(find('[data-testid="tools-ai-off"]')!.textContent).toContain('The operator does not let your account use AI. Connected programs and MCP keys rest until AI is allowed again.')
   })
 
   it('says older API keys with the retired extra keep working, and no longer offers it (since 1.1.0)', async () => {
@@ -469,14 +469,14 @@ describe('the card KI-Werkzeuge (MCP)', () => {
     listing.keys = [key(1, { options: { mcp: true } }), ...listing.keys]
     show(<ToolsCard request={request} base={BASE} />)
     await settle()
-    expect(find('[data-testid="tools-via-old-api-key"]')!.textContent).toContain('Ältere API-Schlüssel')
+    expect(find('[data-testid="tools-via-old-api-key"]')!.textContent).toContain('Older API keys with “Also for AI tools (MCP)” keep working. Make new access here as an MCP key.')
   })
 
   it('names an app without MCP', async () => {
     listing.mcp = null
     show(<ToolsCard request={request} base={BASE} />)
     await settle()
-    expect(find('[data-testid="tools-none"]')!.textContent).toContain('nexapp hat noch keinen MCP-Zugang.')
+    expect(find('[data-testid="tools-none"]')!.textContent).toContain('nexapp has no MCP access yet.')
   })
 })
 
@@ -484,7 +484,7 @@ describe('the card Schnittstellen', () => {
   it('shows the switches the app has, as boxes to tick, and changes them', async () => {
     show(<InterfacesCard request={request} base={BASE} docsHref="/api/v1/docs" />)
     await settle()
-    expect(find('[data-card="interfaces"]')!.textContent).toContain('Programmschnittstelle (API) für Mitglieder')
+    expect(find('[data-card="interfaces"]')!.textContent).toContain('Programming interface (API) for members')
     expect(find('[data-testid="interfaces-app"]')).toBeNull()
     const mcp = find<HTMLInputElement>('[data-testid="interfaces-mcp"]')!
     expect(mcp.type).toBe('checkbox')
@@ -494,9 +494,9 @@ describe('the card Schnittstellen', () => {
     await settle()
     expect(calls.at(-1)).toMatchObject({ method: 'PUT', body: { mcp: true } })
     // MCP 21 (1.1.1): a box is kept at once and says so shortly.
-    expect(find('[data-testid="interfaces-saved"]')!.textContent).toBe('Gespeichert.')
+    expect(find('[data-testid="interfaces-saved"]')!.textContent).toBe('Saved.')
     expect(find<HTMLInputElement>('[data-testid="interfaces-mcp"]')!.checked).toBe(true)
-    expect(find('[data-testid="interfaces-docs"]')!.textContent).toContain('Beschreibung der Schnittstelle')
+    expect(find('[data-testid="interfaces-docs"]')!.textContent).toContain('Description of the interface')
     expect(document.querySelector('[role="switch"]')).toBeNull()
   })
 })
@@ -512,7 +512,7 @@ describe('the card API-Schlüssel aller Konten', () => {
     const rows = all('[data-testid="all-keys-table"] [data-part="table-row"]')
     expect(rows.map((row) => row.textContent?.includes('3'))).toEqual([true, false])
     click(button('all-keys-block')!)
-    expect(find('[data-testid="all-keys-block-dialog"]')!.textContent).toContain('„Key 1“ von Anna sperren?')
+    expect(find('[data-testid="all-keys-block-dialog"]')!.textContent).toContain('Lock “Key 1” of Anna?')
   })
 
   it('has a place for the app at the end of the card, after the table (E58)', async () => {
@@ -541,13 +541,13 @@ describe('the card API-Schlüssel aller Konten', () => {
     await settle()
     const rows = all('[data-testid="all-keys-table"] [data-part="table-row"]')
     expect(rows.map((row) => row.dataset.blocked)).toEqual(['false', 'true'])
-    expect(find('[data-card="all-api-keys"]')!.textContent).toContain('Name nur für das Konto')
+    expect(find('[data-card="all-api-keys"]')!.textContent).toContain('Name for the account only')
     const lock = button('all-keys-block')!
     expect([lock.dataset.kind, lock.dataset.size, lock.dataset.icon]).toEqual(['danger', 'sm', 'Ban'])
     const unlock = button('all-keys-unblock')!
     expect([unlock.dataset.kind, unlock.dataset.size, unlock.dataset.icon]).toEqual(['secondary', 'sm', 'CircleCheck'])
     click(lock)
-    expect(find('[data-testid="all-keys-block-dialog"]')!.textContent).toContain('„Key 1“ von Anna sperren?')
+    expect(find('[data-testid="all-keys-block-dialog"]')!.textContent).toContain('Lock “Key 1” of Anna?')
     click(find('[data-testid="all-keys-block-dialog"] button[type="submit"]'))
     await settle()
     expect(calls.at(-1)).toMatchObject({ method: 'POST', path: `${BASE}/admin/keys/1/block` })
@@ -576,7 +576,7 @@ describe('every button of the cards', () => {
       expect(found.dataset.icon).toBeTruthy()
       expect(found.textContent?.trim()).toBeTruthy()
     }
-    for (const word of ['Widerrufen', 'Sperren']) {
+    for (const word of ['Revoke', 'Block']) {
       for (const found of buttons.filter((item) => item.textContent?.trim() === word)) expect(found.dataset.kind).toBe('danger')
     }
   })

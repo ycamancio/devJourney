@@ -24,7 +24,7 @@ const went: string[] = []
 vi.mock('../lib/providers', async (original) => ({ ...(await original<typeof import('../lib/providers')>()), go: (url: string) => went.push(url) }))
 
 const me: Me = {
-  id: 1, name: 'jule', display_name: 'Jule', role: 'operator', sign_in: 'password', email: 'jule@example.com', language: 'de',
+  id: 1, name: 'jule', display_name: 'Jule', role: 'operator', sign_in: 'password', email: 'jule@example.com', language: 'en',
   two_factor: true, totp: true, passkeys: 0, two_factor_recovery_left: 8, avatar: null, version: '0.1.0', whats_new_seen: '0.1.0',
   session_stage: 'full', second_factor_required: true,
   profile: {
@@ -129,41 +129,41 @@ afterEach(() => {
 describe('the sign-in page', () => {
   it('has the password form, the line "oder" and a button per provider in the order of the list', async () => {
     await show(<LoginPage />)
-    expect(field('Passwort', box)).toBeTruthy()
-    expect(box.textContent).toContain('oder')
+    expect(field('Password', box)).toBeTruthy()
+    expect(box.textContent).toContain('or')
     const buttons = [...box.querySelectorAll('[data-testid="provider-buttons"] button')].map((item) => item.textContent)
-    expect(buttons).toEqual(['Mit authentik anmelden', 'Mit Microsoft anmelden'])
-    await click(button('Mit Microsoft anmelden'))
+    expect(buttons).toEqual(['Sign in with authentik', 'Sign in with Microsoft'])
+    await click(button('Sign in with Microsoft'))
     expect(went).toEqual(['/api/oidc/entra/start'])
   })
 
   it('without password sign-in shows the buttons only, and the operator finds the form behind a small link', async () => {
     answers['GET /api/auth/methods'] = { password: false, providers: PROVIDERS, passkeys: false, forgot: false }
     await show(<LoginPage />)
-    expect(field('Passwort', box)).toBeNull()
-    expect(box.textContent).not.toContain('oder')
-    expect(button('Mit authentik anmelden')).toBeTruthy()
-    await click(button('Als Betreiber mit Passwort anmelden'))
-    expect(field('Passwort', box)).toBeTruthy()
+    expect(field('Password', box)).toBeNull()
+    expect(box.textContent).not.toMatch(/\bor\b/)
+    expect(button('Sign in with authentik')).toBeTruthy()
+    await click(button('Sign in as the operator with a password'))
+    expect(field('Password', box)).toBeTruthy()
   })
 
   it('keeps the password form while password sign-in is off but no provider is active: nobody could come in otherwise', async () => {
     answers['GET /api/auth/methods'] = { password: false, providers: [], passkeys: false, forgot: false }
     await show(<LoginPage />)
-    expect(field('Passwort', box)).toBeTruthy()
+    expect(field('Password', box)).toBeTruthy()
     expect(box.querySelector('[data-testid="provider-buttons"] button')).toBeNull()
   })
 
   it('tells a code from the way back in the words of the shared module, never the code itself', async () => {
     await show(<LoginPage />, '/login?error=oidc_no_account')
     const alert = box.querySelector('[role="alert"]')?.textContent ?? ''
-    expect(alert).toContain('Für dich gibt es hier kein Konto. Bitte um eine Einladung')
-    expect(alert).toContain('in deinen Kontoeinstellungen')
+    expect(alert).toContain('There is no account for you here. Ask for an invitation, or sign in with your password and link your account in your account settings.')
+    expect(alert).toContain('There is no account for you here. Ask for an invitation, or sign in with your password and link your account in your account settings.')
     expect(alert).not.toContain('oidc_no_account')
     act(() => root.unmount())
     box.remove()
     await show(<LoginPage />, '/login?error=too_many_attempts')
-    expect(box.querySelector('[role="alert"]')?.textContent).toContain('Zu viele Versuche. Warte einen Moment und versuch es dann noch einmal.')
+    expect(box.querySelector('[role="alert"]')?.textContent).toContain('Too many attempts. Wait a moment, then try again.')
   })
 })
 
@@ -171,7 +171,7 @@ describe('the invitation page', () => {
   it('takes the invitation along to the provider: "Weiter mit …"', async () => {
     answers['GET /api/invite/key-1'] = { min_password: 12, signed_in_as: null, display_name: '', name: '', email: '' }
     await show(<InvitePage />, '/einladung/key-1', '/einladung/:token')
-    await click(button('Weiter mit authentik'))
+    await click(button('Continue with authentik'))
     expect(went).toEqual(['/api/oidc/authentik/start?invite=key-1'])
   })
 })
@@ -190,33 +190,33 @@ describe('the own account', () => {
     await show(<AccountArea part="security" />, '/settings/security')
     const rows = [...box.querySelectorAll('[data-testid="my-providers"] li')].map((item) => item.textContent)
     expect(rows[0]).toContain('authentik')
-    expect(rows[0]).toContain('Verknüpft')
-    expect(rows[1]).toContain('Nicht verknüpft')
-    await click(button('Verknüpfen: Microsoft'))
+    expect(rows[0]).toContain('Linked')
+    expect(rows[1]).toContain('Not linked')
+    await click(button('Link: Microsoft'))
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!
-    await type(field('Aktuelles Passwort', dialog), 'my password')
+    await type(field('Current password', dialog), 'my password')
     await submit(dialog.querySelector('form'))
     expect(calls.find((call) => call.url === '/api/oidc/entra/link')?.body).toEqual({ password: 'my password' })
     expect(went).toEqual(['https://login.example.com/authorize?x=1'])
-    await click(button('Lösen: authentik'))
+    await click(button('Unlink: authentik'))
     expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/oidc/authentik/link')).toBe(true)
   })
 
   it('an account through one provider only keeps its last link and says so', async () => {
     auth.me = { ...me, sign_in: 'oidc' }
     await show(<AccountArea part="security" />, '/settings/security')
-    expect(box.textContent).toContain('Dieses Konto meldet sich nur über authentik an.')
-    expect(button('Lösen: authentik')).toBeUndefined()
-    expect(button('Verknüpfen: Microsoft')).toBeUndefined()
+    expect(box.textContent).toContain('This account signs in through authentik only.')
+    expect(button('Unlink: authentik')).toBeUndefined()
+    expect(button('Link: Microsoft')).toBeUndefined()
   })
 
   it('back from the provider: the confirmation, or what went wrong in the module\'s words', async () => {
     await show(<AccountArea part="security" />, '/settings/security?linked=entra')
-    expect(box.textContent).toContain('Dein Konto ist jetzt mit Microsoft verknüpft.')
+    expect(box.textContent).toContain('Your account is linked to Microsoft now.')
     act(() => root.unmount())
     box.remove()
     await show(<AccountArea part="security" />, '/settings/security?error=oidc_subject_taken')
-    expect(box.textContent).toContain('Diese Identität ist schon mit einem anderen Konto verknüpft.')
+    expect(box.textContent).toContain('This identity is linked to another account already.')
   })
 })
 
@@ -259,7 +259,7 @@ describe('Settings, Server, Sign-in', () => {
   it('has the cards of the modules in their order, and password sign-in stays on while no provider is active', async () => {
     await showCards([entry({ enabled: false })])
     const titles = [...box.querySelectorAll('h2')].map((item) => item.textContent)
-    expect(titles).toEqual(['Bereit fürs Internet?', 'Anmeldung', 'Anmeldeanbieter', 'authentik in einem Schritt'])
+    expect(titles).toEqual(['Ready for the internet?', 'Sign-in', 'Sign-in providers', 'authentik in one step'])
     const password = box.querySelector<HTMLInputElement>('[data-testid="sign-in-password"]')
     expect(password?.checked).toBe(true)
     expect(password?.disabled).toBe(true)
@@ -281,16 +281,16 @@ describe('Settings, Server, Sign-in', () => {
   it('lists the providers with their marks, and the form has its fields in a fixed order', async () => {
     await showCards()
     const row = box.querySelector('[data-card="oidc-providers"] li, [data-testid="provider-list"] li')?.textContent ?? ''
-    expect(row).toContain('aktiv')
-    expect(row).toContain('über authentik eingerichtet')
-    await click(button('Anbieter hinzufügen'))
+    expect(row).toContain('on')
+    expect(row).toContain('set up through authentik')
+    await click(button('Add a provider'))
     const form = document.querySelector('[role="dialog"]')!
     const fields = [...form.querySelectorAll('input:not([type="checkbox"])')].map((item) => form.querySelector(`label[for="${item.id}"]`)?.textContent)
-    expect(fields.slice(0, 5)).toEqual(['Name auf dem Knopf', 'Kurzname', 'Aussteller (Issuer)', 'Client-ID', 'Client-Geheimnis'])
+    expect(fields.slice(0, 5)).toEqual(['Name on the button', 'Short name', 'Issuer', 'Client ID', 'Client secret'])
     const boxes = [...form.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((item) => [form.querySelector(`label[for="${item.id}"]`)?.textContent, item.checked])
-    expect(boxes).toEqual([['Aktiv', true], ['Neue Personen bekommen ein Konto', false], ['Der Anbieter prüft den zweiten Faktor selbst', true]])
-    await type(field('Name auf dem Knopf', form), 'Mein Login')
-    expect(field('Kurzname', form)?.value).toBe('mein-login')
+    expect(boxes).toEqual([['On', true], ['New people get an account', false], ['The provider checks the second factor itself', true]])
+    await type(field('Name on the button', form), 'Mein Login')
+    expect(field('Short name', form)?.value).toBe('mein-login')
     expect(form.querySelector<HTMLInputElement>('[data-testid="provider-redirect"] input')?.value ?? form.querySelector<HTMLElement>('[data-testid="provider-redirect"]')?.textContent).toBe('https://diary.example.com/api/oidc/mein-login/callback')
   })
 
@@ -298,8 +298,8 @@ describe('Settings, Server, Sign-in', () => {
     answers['GET /api/oidc/admin/providers/1/impact'] = { issuer_change: 0, count: 2, only: 1, only_names: ['olga'] }
     answers['DELETE /api/oidc/admin/providers/1'] = { count: 2, only: 1, only_names: ['olga'] }
     await showCards()
-    await click([...box.querySelectorAll<HTMLButtonElement>('button[data-kind="danger"]')].find((item) => item.textContent?.includes('Entfernen')))
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('2 Konten verlieren die Verknüpfung')
+    await click([...box.querySelectorAll<HTMLButtonElement>('button[data-kind="danger"]')].find((item) => item.textContent?.includes('Remove')))
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('2 accounts lose the link')
     await click([...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button[data-kind="danger"]')].pop())
     expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/oidc/admin/providers/1')).toBe(true)
   })
@@ -310,23 +310,23 @@ describe('Settings, Server, Sign-in', () => {
       steps: [{ key: 'reached', ok: true, detail: 'x' }, { key: 'signingKey', ok: false, detail: 'y', reason: 'token', status: 403 }],
     }
     await showCards([])
-    await type(field('Adresse von authentik'), 'https://auth.example.com')
-    await type(field('API-Token'), 'token-1')
-    await submit(field('API-Token')!.closest('form'))
+    await type(field('Address of authentik'), 'https://auth.example.com')
+    await type(field('API token'), 'token-1')
+    await submit(field('API token')!.closest('form'))
     const steps = box.querySelector('[data-testid="authentik-steps"]')?.textContent ?? box.textContent ?? ''
-    expect(steps).toContain('Verbindung zu authentik')
-    expect(steps).toContain('Schlüssel zum Signieren')
-    expect(steps).toContain('authentik hat das Token nicht angenommen (Antwort 403).')
-    expect(field('API-Token')?.value).toBe('token-1')
+    expect(steps).toContain('Connection to authentik')
+    expect(steps).toContain('Signing key')
+    expect(steps).toContain('authentik did not accept the token (answer 403).')
+    expect(field('API token')?.value).toBe('token-1')
   })
 
   it('without a public address sets up with the one of this browser', async () => {
     answers['POST /api/oidc/authentik/setup'] = { ok: true, client_id: 'c', issuer: 'i', provider_id: 1, links_dropped: 0, steps: [], public_url: window.location.origin }
     await showCards([], { ...ADDRESS, public_url: '' }, { public_url: '' })
     expect(box.textContent).toContain(window.location.origin)
-    await type(field('Adresse von authentik'), 'https://auth.example.com')
-    await type(field('API-Token'), 'token-1')
-    await click(button('Übernehmen und einrichten'))
+    await type(field('Address of authentik'), 'https://auth.example.com')
+    await type(field('API token'), 'token-1')
+    await click(button('Use it and set up'))
     expect(calls.find((call) => call.url === '/api/oidc/authentik/setup')?.body).toEqual({
       url: 'https://auth.example.com', token: 'token-1', confirm_issuer_change: false, public_url: window.location.origin,
     })
@@ -360,11 +360,11 @@ describe('the account list', () => {
     answers['DELETE /api/oidc/admin/accounts/2/links/7'] = 204
     await show(<AccountsTab />, '/einstellungen/konten')
     expect(box.querySelector('[data-testid="account-row-alex"]')?.textContent).toContain('authentik')
-    await click(button('alex verwalten'))
-    await click(button('Verknüpfung mit authentik lösen'))
+    await click(button('Manage alex'))
+    await click(button('Unlink authentik'))
     const dialog = document.querySelector<HTMLElement>('[data-testid="manage-confirm"]')!
-    expect(dialog.textContent).toContain('alex kann sich danach nicht mehr über authentik anmelden.')
-    await type(field('Aktuelles Passwort', dialog), 'operator password')
+    expect(dialog.textContent).toContain('alex can then no longer sign in through authentik.')
+    await type(field('Current password', dialog), 'operator password')
     await submit(dialog.querySelector('form'))
     expect(calls.find((call) => call.url === '/api/oidc/admin/accounts/2/links/7')?.body).toEqual({ current_password: 'operator password' })
   })
@@ -383,7 +383,7 @@ describe('what a provider that checks the second factor leaves waiting', () => {
     }
     await show(<ConnectionKeys />, '/settings/connections')
     const note = box.querySelector('[data-testid="keys-wait"]')
-    expect(note?.textContent).toContain('Wirkt erst, wenn du einen zweiten Faktor einrichtest.')
+    expect(note?.textContent).toContain('Works only once you set up a second factor.')
     expect(note?.querySelector('a')?.getAttribute('href')).toBe('/settings/security')
     expect(box.querySelector('[data-testid="key-wait"]')).toBeTruthy()
     expect(box.querySelector<HTMLButtonElement>('[data-testid="api-keys-new"]')?.disabled).toBe(false)
@@ -393,6 +393,6 @@ describe('what a provider that checks the second factor leaves waiting', () => {
     const readiness = { state: 'warn', open: 1, points: [{ key: 'factorForAll', state: 'warn', title: 'account.ready.factorForAll.title', text: 'account.ready.factorForAll.warn', values: { providers: 'authentik', app: 'nexdiary' } }] }
     await show(<ReadinessCard t={(key, values) => i18n.t(key, values)} readiness={readiness as never} />, '/settings/sign-in')
     await act(async () => box.querySelector<HTMLButtonElement>('#ready-factorForAll button, [aria-controls] ')?.click())
-    expect(box.textContent).toContain('Bei authentik prüft der Anbieter den zweiten Faktor selbst')
+    expect(box.textContent).toContain('At authentik the provider checks the second factor itself')
   })
 })

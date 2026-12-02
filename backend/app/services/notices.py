@@ -41,24 +41,12 @@ OWN_NETWORKS = tuple(ipaddress.ip_network(network) for network in (
     "fc00::/7", "fe80::/10", "::1/128",
 ))
 MONTHS = {
-    "de": ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November",
-           "Dezember"),
     "en": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
            "November", "December"),
 }
 TEXTS = {
-    "de": {
-        "title": "Neue Anmeldung bei nexdiary",
-        "body": "{device}, {when}. Warst du das nicht? Tippe hier.",
-        "on": "{browser} unter {system}",
-        "network": "Netz {network}",
-        "own": "eigenes Netz {network}",
-        "unknown": "unbekanntes Netz",
-        "browser": "Ein Browser",
-        "system": "einem unbekannten System",
-    },
     "en": {
-        "title": "New sign-in to nexdiary",
+        "title": "New sign-in to devJourney",
         "body": "{device}, {when}. Not you? Tap here.",
         "on": "{browser} on {system}",
         "network": "network {network}",
@@ -71,7 +59,8 @@ TEXTS = {
 
 
 def language_of(code: str) -> str:
-    return "de" if (code or "").split("-")[0].lower() == "de" else "en"
+    """The language of the server's texts: English, whatever the device asks for."""
+    return "en"
 
 
 # --- What the notice says -------------------------------------------------------------------------------------------
@@ -96,13 +85,13 @@ def system_of(agent: str) -> str | None:
 
 
 def device_name(agent: str, lang: str, installed: bool = False) -> str:
-    """"Firefox unter Windows", "Safari on iPhone"; the app from the home screen says so."""
+    """"Firefox on Windows", "Safari on iPhone"; the app from the home screen says so."""
     words = TEXTS[language_of(lang)]
     agent = (agent or "")[:500]
     browser = browser_of(agent)
     system = system_of(agent)
     if installed:
-        browser = "nexdiary"
+        browser = "devJourney"
     return words["on"].format(browser=browser or words["browser"], system=system or words["system"])
 
 
@@ -125,8 +114,6 @@ def network_of(address: str, lang: str) -> str:
 def when_of(moment: datetime, account: Account, lang: str) -> str:
     local = moment.astimezone(diary.zone_of(account))
     month = MONTHS[language_of(lang)][local.month - 1]
-    if language_of(lang) == "de":
-        return f"{local.day}. {month}, {local:%H:%M}"
     return f"{local.day} {month}, {local:%H:%M}"
 
 
@@ -238,9 +225,6 @@ def _mail(account: Account, agent: str) -> None:
 # --- The operator took the second factor --------------------------------------------------------------------------
 
 RESET_TEXTS = {
-    "de": ("Zweiter Faktor zurückgesetzt", (
-        "Der Betreiber hat deinen zweiten Faktor zurückgesetzt. Richte ihn bei der nächsten Anmeldung neu ein. "
-        "Warst du das nicht? Sag dem Betreiber Bescheid.")),
     "en": ("Second factor reset", (
         "The operator reset your second factor. Set it up again at your next sign-in. "
         "Not asked for by you? Tell the operator.")),
@@ -289,9 +273,6 @@ def _send_reset(account_id: int, by: str) -> None:
 # --- The operator took a link to a sign-in provider ---------------------------------------------------------------
 
 UNLINKED_TEXTS = {
-    "de": ("Verknüpfung gelöst", (
-        "Der Betreiber hat die Verknüpfung deines Kontos mit {provider} gelöst. Über {provider} meldest du dich "
-        "hier erst wieder an, wenn du dein Konto unter Mein Konto › Sicherheit neu verknüpfst.")),
     "en": ("Link removed", (
         "The operator removed the link between your account and {provider}. You sign in here through {provider} again "
         "only once you link your account anew under My account › Security.")),
@@ -301,14 +282,8 @@ UNLINKED_TEXTS = {
 #: The mail of a removed provider link (post 1.1.0: a letter of the module in the account's language; before, English
 #: only): subject and paragraphs, with ``{by}``, ``{name}``, ``{provider}``.
 UNLINKED_MAIL = {
-    "de": ("Eine Anmeldeverknüpfung deines nexdiary-Kontos wurde gelöst", (
-        "Der Betreiber ({by}) hat die Verknüpfung zwischen deinem nexdiary-Konto {name} und {provider} gelöst.",
-        ("Über {provider} meldest du dich erst wieder an, wenn du dein Konto unter Mein Konto › Sicherheit neu "
-         "verknüpfst."),
-        "Hast du damit nicht gerechnet? Frag den Betreiber.",
-    )),
-    "en": ("A sign-in link of your nexdiary account was removed", (
-        "The operator ({by}) removed the link between your nexdiary account {name} and {provider}.",
+    "en": ("A sign-in link of your devJourney account was removed", (
+        "The operator ({by}) removed the link between your devJourney account {name} and {provider}.",
         "You sign in through {provider} again only once you link your account anew under My account › Security.",
         "If you did not expect this, ask the operator.",
     )),
@@ -374,11 +349,9 @@ def forget() -> None:
 #: nexdiary has no bell: a request of an AI program waiting for the person goes to the person's browsers by push.
 #: Only the program's name as the person gave it, never the arguments (they may hold what the person wrote).
 MCP_TEXTS = {
-    "de": {"title": "Ein Programm wartet auf dein Ja", "body": "„{key}“ möchte „{tool}“. Tippe hier zum Ansehen."},
     "en": {"title": "A program waits for your yes", "body": "“{key}” would like to “{tool}”. Tap here to look."},
 }
 MCP_TOOLS = {
-    "de": {"add_note": "eine Notiz anlegen"},
     "en": {"add_note": "add a note"},
 }
 

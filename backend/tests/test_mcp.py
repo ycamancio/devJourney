@@ -339,14 +339,14 @@ def test_the_routes_of_before_show_and_touch_api_tokens_only(diary: Diary) -> No
 
 
 def test_a_waiting_request_reaches_the_person_by_push_without_what_was_asked(diary: Diary, push_service: Any) -> None:
-    """MCP decision 14: nexdiary has no bell; "Ein Programm wartet auf dein Ja" goes to the person's browsers, naming
+    """MCP decision 14: nexdiary has no bell; "A program waits for your yes" goes to the person's browsers, naming
     the key and the tool, never the arguments, and leads to the page of the request."""
     from app.services import notices
 
     from .test_push import sign_up
 
     with SessionLocal() as db:
-        db.get(Account, diary.owner_id).language = "de"
+        db.get(Account, diary.owner_id).language = "en"
         db.commit()
     sign_up(diary.owner, push_service)
     made = diary.owner.post("/api/connections/keys", json={"kind": "mcp", "name": "Notizbuch", "right": "write"}).json()
@@ -355,7 +355,7 @@ def test_a_waiting_request_reaches_the_person_by_push_without_what_was_asked(dia
     waiting = call(made["secret"], "add_note", {"text": f"Bitte {diary.word}"})["structuredContent"]
     notices.settle(10)
     [came] = push_service.received
-    assert came.message["title"] == "Ein Programm wartet auf dein Ja"
-    assert "Notizbuch" in came.message["body"] and "eine Notiz anlegen" in came.message["body"]
+    assert came.message["title"] == "A program waits for your yes"
+    assert "Notizbuch" in came.message["body"] and "add a note" in came.message["body"]
     assert diary.word not in json.dumps(came.message)
     assert came.message["url"] == f"/mcp/requests/{waiting['request']}"

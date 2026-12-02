@@ -23,7 +23,7 @@ async function tap(url: unknown, agent = 'Mozilla/5.0 (iPhone)'): Promise<{ data
   }
   new Function('self', 'URL', source)(self, URL)
   let pending: Promise<unknown> = Promise.resolve()
-  handlers.push({ data: { json: () => ({ title: 'nexdiary', body: 'Wie war dein Tag?', url, desk: url, tag: 'x' }) }, waitUntil: (work: Promise<unknown>) => (pending = work) })
+  handlers.push({ data: { json: () => ({ title: 'nexdiary', body: 'How was your day?', url, desk: url, tag: 'x' }) }, waitUntil: (work: Promise<unknown>) => (pending = work) })
   await pending
   handlers.notificationclick({ notification: { data: shown[0].options.data, close() {} }, waitUntil: (work: Promise<unknown>) => (pending = work) })
   await pending

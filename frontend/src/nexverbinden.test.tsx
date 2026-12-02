@@ -41,10 +41,10 @@ const GRANTS: Record<string, string> = {}
 const FIRST_USE = Object.keys(USES)[0]
 const FIRST_GRANT = Object.keys(GRANTS)[0]
 const IS_GUEST = FIRST_USE !== undefined
-const word = (grantedBy: string, id: string) => (VERBINDEN_TEXTS.de.purposes as Record<string, Record<string, string>>)[grantedBy]?.[id] ?? id
+const word = (grantedBy: string, id: string) => (VERBINDEN_TEXTS.en.purposes as Record<string, Record<string, string>>)[grantedBy]?.[id] ?? id
 // Since 0.2.0: a second partner for the operator's card, never the one above.
 const SECOND = ['nexpaper', 'nexmail'].find((name) => name !== PARTNER && name !== APP) ?? 'nexdiary'
-const OWN_PURPOSE = Object.keys((VERBINDEN_TEXTS.de.purposes as Record<string, Record<string, string>>)[APP] ?? {})[0] ?? 'own.purpose'
+const OWN_PURPOSE = Object.keys((VERBINDEN_TEXTS.en.purposes as Record<string, Record<string, string>>)[APP] ?? {})[0] ?? 'own.purpose'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -93,7 +93,7 @@ const request: VerbindenRequest = async <T,>(path: string, init?: { method?: str
   return answers[key] as T
 }
 
-async function show(node: ReactNode, language = 'de') {
+async function show(node: ReactNode, language = 'en') {
   await act(async () => {
     root.render(<NexuiLanguage language={language}>{node}</NexuiLanguage>)
   })
@@ -152,7 +152,7 @@ describe('the card of a partner app', () => {
   it('not connected: set up by the operator, one click off to the partner, no address to type (V42)', async () => {
     answers[`POST /api/connect/partners/${PARTNER}/start`] = { go: 'https://partner.example.com/connect/app?state=s' }
     await show(<ConnectionCard app={APP} view={view({ state: 'none', account: null, host: '', address_from_operator: true })} request={request} navigate={(url) => went.push(url)} manual={<p>form</p>} defaultOpen />)
-    expect(byTest('connection-state')?.textContent).toBe('Nicht verbunden')
+    expect(byTest('connection-state')?.textContent).toBe('Not connected')
     expect(byTest('connection-address')).toBeNull()
     expect(box.querySelector('input[type="url"]')).toBeNull()
     // V46: a new connection by hand only for the operator.
@@ -165,13 +165,13 @@ describe('the card of a partner app', () => {
   it('not set up on this server: says so; the operator gets the way there and the form by hand (V42, V46)', async () => {
     const notSetUp = view({ state: 'none', account: null, host: '', address: '', set_up: false })
     await show(<ConnectionCard app={APP} view={notSetUp} request={request} manual={<p>form</p>} defaultOpen />)
-    expect(byTest('connection-not-set-up')?.textContent).toContain(`${PARTNER} ist auf diesem Server nicht eingerichtet`)
-    expect(byTest('connection-not-set-up')?.textContent).toContain('Der Betreiber trägt die Adresse')
+    expect(byTest('connection-not-set-up')?.textContent).toContain(`${PARTNER} is not set up on this server`)
+    expect(byTest('connection-not-set-up')?.textContent).toContain('The operator enters the address')
     expect(byTest('connection-connect')).toBeNull()
     expect(byTest('connection-set-up')).toBeNull()
     expect(byTest('connection-manual')).toBeNull()
     await show(<ConnectionCard key="op" app={APP} view={notSetUp} request={request} manual={<p>form</p>} operator defaultOpen />)
-    expect(byTest('connection-not-set-up')?.textContent).toContain(`Trag die Adresse von ${PARTNER}`)
+    expect(byTest('connection-not-set-up')?.textContent).toContain(`Enter the address of ${PARTNER}`)
     expect(byTest('connection-set-up')?.getAttribute('href')).toBe(OPERATOR_PAGE)
     // E67 (0.1.18): the card stands under Server › Verbindungen; the anchor stays.
     expect(OPERATOR_PAGE).toBe('/settings/server-connections#nex-apps')
@@ -182,9 +182,9 @@ describe('the card of a partner app', () => {
     refuse[`POST /api/connect/partners/${PARTNER}/start`] = { code: 'local_off' }
     await show(<ConnectionCard app={APP} view={view({ state: 'none', account: null })} request={request} defaultOpen />)
     await click('connection-connect')
-    expect(byTest('connection-problem')?.textContent).toContain('Server › Verbindungen › Andere nex-Apps')
+    expect(byTest('connection-problem')?.textContent).toContain('Server › Connections › Other nex apps')
     expect(byTest('connection-problem')?.textContent).not.toContain('Allgemein')
-    expect(byTest('connection-problem')?.textContent).not.toContain('nicht erreichbar')
+    expect(byTest('connection-problem')?.textContent).not.toContain('cannot be reached')
     expect(byTest('connection-set-up')).toBeNull()
     await show(<ConnectionCard key="op" app={APP} view={view({ state: 'none', account: null })} request={request} operator defaultOpen />)
     await click('connection-connect')
@@ -192,28 +192,28 @@ describe('the card of a partner app', () => {
     // The other side does not ask this app in the own network (sent back from its consent page, B6).
     await show(<ConnectionCard key="there" app={APP} view={view({ state: 'none', account: null })} request={request} operator carried="partner_local_off" />)
     expect(byTest('connection-problem')?.textContent).toBe(
-      VERBINDEN_TEXTS.de.errors.partner_local_off.replaceAll('{partner}', PARTNER).replaceAll('{app}', APP),
+      VERBINDEN_TEXTS.en.errors.partner_local_off.replaceAll('{partner}', PARTNER).replaceAll('{app}', APP),
     )
     // 0.1.18: into the partner by the address of before, which a partner of any version understands.
     expect(byTest('connection-set-up')?.getAttribute('href')).toBe(`https://partner.example.com${PARTNER_OPERATOR_PAGE}`)
     expect(PARTNER_OPERATOR_PAGE).toBe('/settings/general#nex-apps')
-    expect(byTest('connection-set-up')?.textContent).toBe(`In ${PARTNER} einrichten`)
+    expect(byTest('connection-set-up')?.textContent).toBe(`Set up in ${PARTNER}`)
   })
 
   it('says what goes out when one app asks about a person (V53, 0.1.13)', async () => {
     await show(<ConnectionCard app={APP} view={view({ state: 'none', account: null, sends_person: true })} request={request} defaultOpen />)
     expect(byTest('connection-sends-person')?.textContent).toBe(
-      VERBINDEN_TEXTS.de.card.sendsPerson.replaceAll('{app}', APP).replaceAll('{partner}', PARTNER),
+      VERBINDEN_TEXTS.en.card.sendsPerson.replaceAll('{app}', APP).replaceAll('{partner}', PARTNER),
     )
     expect(byTest('connection-receives-person')).toBeNull()
     await show(<ConnectionCard key="other" app={APP} view={view({ receives_person: true })} request={request} defaultOpen />)
-    expect(byTest('connection-receives-person')?.textContent).toContain(`Dafür schickt ${PARTNER} Name, Mailadressen und Telefonnummern`)
+    expect(byTest('connection-receives-person')?.textContent).toContain(`For this, ${PARTNER} sends ${APP} the name, mail addresses and phone numbers`)
     expect(byTest('connection-sends-person')).toBeNull()
   })
 
   it('a connection whose partner sits in the own network without the switch says why (B2)', async () => {
     await show(<ConnectionCard app={APP} view={view({ state: 'unreachable', problem: 'local_off', stale_since: '2026-11-26T14:05:00+00:00' })} request={request} operator defaultOpen />)
-    expect(byTest('connection-local-off')?.textContent).toContain(`${APP} fragt keine Adressen im eigenen Netz`)
+    expect(byTest('connection-local-off')?.textContent).toContain(`${APP} does not ask addresses in the local network`)
     expect(byTest('connection-unreachable')).toBeNull()
     expect(byTest('connection-set-up')?.getAttribute('href')).toBe(OPERATOR_PAGE)
   })
@@ -243,15 +243,15 @@ describe('the card of a partner app', () => {
       return byTest('connection-areas-question')?.textContent
     }
     // Purposes the module does not know say it by their level.
-    expect(await ask('reads', { 'some.read': 'read' })).toBe(`Wo darf ${PARTNER} lesen?`)
-    expect(await ask('writes', { 'some.read': 'read', 'some.write': 'write' }, 'Adressbücher')).toBe(`Wo darf ${PARTNER} lesen und ändern?`)
-    expect(byTest('connection-all-areas')?.parentElement?.textContent).toContain('Alle Adressbücher, auch spätere')
+    expect(await ask('reads', { 'some.read': 'read' })).toBe(`Where may ${PARTNER} read?`)
+    expect(await ask('writes', { 'some.read': 'read', 'some.write': 'write' }, 'address books')).toBe(`Where may ${PARTNER} read and change?`)
+    expect(byTest('connection-all-areas')?.parentElement?.textContent).toContain('All address books, including later ones')
     // The app's own purposes in the catalog say what they do with the module's words.
-    const ids = Object.keys((VERBINDEN_TEXTS.de.areaActions as Record<string, Record<string, unknown>>)[APP] ?? {})
+    const ids = Object.keys((VERBINDEN_TEXTS.en.areaActions as Record<string, Record<string, unknown>>)[APP] ?? {})
     if (ids.length > 0) {
       const levels = Object.fromEntries(ids.map((id) => [id, 'read']))
-      expect(await ask('own', levels)).toBe(`Wo darf ${PARTNER} ${areaActions(VERBINDEN_TEXTS.de, APP, ids, levels)}?`)
-      expect(byTest('connection-areas-question')?.textContent).not.toContain(VERBINDEN_TEXTS.de.card.actionRead + '?')
+      expect(await ask('own', levels)).toBe(`Where may ${PARTNER} ${areaActions(VERBINDEN_TEXTS.en, APP, ids, levels)}?`)
+      expect(byTest('connection-areas-question')?.textContent).not.toContain(VERBINDEN_TEXTS.en.card.actionRead + '?')
     }
   })
 
@@ -283,8 +283,8 @@ describe('the card of a partner app', () => {
     refuse[`POST /api/connect/partners/${PARTNER}/start`] = { code: 'partner_too_old' }
     await show(<ConnectionCard app={APP} view={view({ state: 'none', account: null })} request={request} manual={<p data-testid="own-form">form</p>} operator defaultOpen />)
     await click('connection-connect')
-    expect(byTest('connection-state')?.textContent).toBe('Zu alt')
-    expect(byTest('connection-problem')?.textContent).toContain('von Hand')
+    expect(byTest('connection-state')?.textContent).toBe('Too old')
+    expect(byTest('connection-problem')?.textContent).toContain('by hand')
     expect(byTest('own-form')).toBeNull()
     await click('connection-manual')
     expect(byTest('own-form')).not.toBeNull()
@@ -294,7 +294,7 @@ describe('the card of a partner app', () => {
     const changed: PartnerView[] = []
     answers[`DELETE /api/connect/partners/${PARTNER}`] = view({ state: 'none' })
     await show(<ConnectionCard app={APP} view={view()} request={request} onChange={(found) => changed.push(found)} defaultOpen><p data-testid="own-part">lists</p></ConnectionCard>)
-    expect(byTest('connection-state')?.textContent).toBe(IS_GUEST ? 'Verbunden' : `Nutzt ${APP}`)
+    expect(byTest('connection-state')?.textContent).toBe(IS_GUEST ? 'Connected' : `Uses ${APP}`)
     expect(byTest('connection-summary')?.textContent).toContain('partner.example.com')
     if (FIRST_USE) expect(byTest('connection-app-may')?.textContent).toContain(word(PARTNER, FIRST_USE))
     if (FIRST_GRANT) expect(byTest('connection-partner-may')?.textContent).toContain(word(APP, FIRST_GRANT))
@@ -309,9 +309,9 @@ describe('the card of a partner app', () => {
 
   it('a partner that only uses this app: "Nutzt", what it may here, and "Zugriff beenden"', async () => {
     await show(<ConnectionCard app={APP} view={view({ uses: [], uses_levels: {}, grants: [OWN_PURPOSE], grants_levels: { [OWN_PURPOSE]: 'read' } })} request={request} defaultOpen />)
-    expect(byTest('connection-state')?.textContent).toBe(`Nutzt ${APP}`)
+    expect(byTest('connection-state')?.textContent).toBe(`Uses ${APP}`)
     expect(byTest('connection-partner-may')?.textContent).toContain(word(APP, OWN_PURPOSE))
-    expect(byTest('connection-disconnect')?.textContent).toBe('Zugriff beenden')
+    expect(byTest('connection-disconnect')?.textContent).toBe('End access')
     expect(byTest('connection-renew')).toBeNull()
   })
 
@@ -326,7 +326,7 @@ describe('the card of a partner app', () => {
   it('not reachable: the last state with its time, and checking again', async () => {
     answers[`POST /api/connect/partners/${PARTNER}/check`] = view()
     await show(<ConnectionCard app={APP} view={view({ state: 'unreachable', stale_since: '2026-11-26T14:05:00+00:00' })} request={request} when={(iso) => iso.slice(11, 16)} defaultOpen />)
-    expect(byTest('connection-state')?.textContent).toBe('Nicht erreichbar')
+    expect(byTest('connection-state')?.textContent).toBe('Unreachable')
     expect(byTest('connection-summary')?.textContent).toContain('14:05')
     expect(byTest('connection-unreachable')?.textContent).toContain('14:00')
     await click('connection-check')
@@ -336,8 +336,8 @@ describe('the card of a partner app', () => {
   it('refused, resting, switched off: each says what happened and what helps', async () => {
     await show(<ConnectionCard app={APP} view={view({ state: 'refused' })} request={request} defaultOpen />)
     expect(byTest('connection-refused')).not.toBeNull()
-    expect(byTest('connection-disconnect')?.textContent).toBe('Entfernen')
-    expect(byTest('connection-connect')?.textContent).toBe('Neu verbinden')
+    expect(byTest('connection-disconnect')?.textContent).toBe('Remove')
+    expect(byTest('connection-connect')?.textContent).toBe('Connect again')
     await show(<ConnectionCard app={APP} view={view({ state: 'resting' })} request={request} defaultOpen />)
     expect(byTest('connection-resting')).not.toBeNull()
     await show(<ConnectionCard app={APP} view={view({ state: 'off' })} request={request} defaultOpen />)
@@ -347,12 +347,12 @@ describe('the card of a partner app', () => {
   it('an older connection by API key: shown as it is, and "läuft ab" with its day', async () => {
     const legacy = { shown: 'ntk_AbCd', expires_at: '2026-12-03T10:00:00+00:00' }
     await show(<ConnectionCard app={APP} view={view({ state: 'expiring', account: null, legacy })} request={request} manual={<p>form</p>} defaultOpen />)
-    expect(byTest('connection-state')?.textContent).toBe('Läuft ab')
+    expect(byTest('connection-state')?.textContent).toBe('Expiring')
     expect(byTest('connection-expiring')).not.toBeNull()
     expect(byTest('connection-facts')?.textContent).toContain('ntk_AbCd')
-    expect(byTest('connection-connect')?.textContent).toBe('Neu verbinden')
+    expect(byTest('connection-connect')?.textContent).toBe('Connect again')
     // E65 (0.1.5): a day with two digits, in English as well.
-    expect(byTest('connection-until')?.textContent).toContain('03.12.2026')
+    expect(byTest('connection-until')?.textContent).toContain('03/12/2026')
     await show(<ConnectionCard key="en" app={APP} view={view({ state: 'expiring', account: null, legacy })} request={request} manual={<p>form</p>} language="en" defaultOpen />, 'en')
     expect(byTest('connection-until')?.textContent).toContain('03/12/2026')
   })
@@ -385,14 +385,14 @@ describe('the card of a partner app', () => {
   it('says what each app may do under its own sentence, without arrows (B10, 0.2.0)', async () => {
     for (const state of ['none', 'connected'] as const) {
       await show(<ConnectionCard key={state} app={APP} view={view({ state })} request={request} defaultOpen />)
-      if (FIRST_USE) expect(byTest('connection-app-may')?.textContent).toContain(`${APP} darf bei ${PARTNER}`)
+      if (FIRST_USE) expect(byTest('connection-app-may')?.textContent).toContain(`${APP} may in ${PARTNER}`)
       else expect(byTest('connection-app-may')).toBeNull()
-      if (FIRST_GRANT) expect(byTest('connection-partner-may')?.textContent).toContain(`${PARTNER} darf bei ${APP}`)
+      if (FIRST_GRANT) expect(byTest('connection-partner-may')?.textContent).toContain(`${PARTNER} may in ${APP}`)
       else expect(byTest('connection-partner-may')).toBeNull()
       expect(box.querySelector('.lucide-arrow-left, .lucide-arrow-right'), state).toBeNull()
     }
     await show(<ConnectionCard key="nothing" app={APP} view={view({ state: 'none', uses: [], grants: [] })} request={request} defaultOpen />)
-    expect(byTest('connection-would-flow')?.textContent).toContain(VERBINDEN_TEXTS.de.card.onlyCheck)
+    expect(byTest('connection-would-flow')?.textContent).toContain(VERBINDEN_TEXTS.en.card.onlyCheck)
   })
 
   it('the button waits only until this page is back in front or the time is up (B13, 0.2.0)', async () => {
@@ -411,14 +411,14 @@ describe('the card of a partner app', () => {
       window.dispatchEvent(new Event('focus'))
     })
     expect((byTest('connection-connect') as HTMLButtonElement).disabled).toBe(false)
-    expect(byTest('connection-stopped')?.textContent).toBe(VERBINDEN_TEXTS.de.card.aborted.replaceAll('{partner}', PARTNER))
+    expect(byTest('connection-stopped')?.textContent).toBe(VERBINDEN_TEXTS.en.card.aborted.replaceAll('{partner}', PARTNER))
     // Nothing comes back at all: free again after the time.
     await show(<ConnectionCard key="slow" app={APP} view={view({ state: 'none', account: null })} request={request} navigate={(url) => went.push(url)} waitSeconds={0.1} defaultOpen />)
     await click('connection-connect')
     expect((byTest('connection-connect') as HTMLButtonElement).disabled).toBe(true)
     await pause(200)
     expect((byTest('connection-connect') as HTMLButtonElement).disabled).toBe(false)
-    expect(byTest('connection-stopped')?.textContent).toBe(VERBINDEN_TEXTS.de.card.timedOut.replaceAll('{partner}', PARTNER))
+    expect(byTest('connection-stopped')?.textContent).toBe(VERBINDEN_TEXTS.en.card.timedOut.replaceAll('{partner}', PARTNER))
     await click('connection-connect')
     expect(byTest('connection-stopped')).toBeNull()
   })
@@ -427,10 +427,10 @@ describe('the card of a partner app', () => {
     answers[`DELETE /api/connect/partners/${PARTNER}`] = view({ state: 'none', legacy: null })
     const legacy = { shown: 'ntk_AbCd', expires_at: null, can_end: true }
     await show(<ConnectionCard app={APP} view={view({ state: 'legacy', account: null, legacy })} request={request} defaultOpen />)
-    expect(byTest('connection-disconnect')?.textContent).toBe('Trennen')
+    expect(byTest('connection-disconnect')?.textContent).toBe('Disconnect')
     await click('connection-disconnect')
     const dialog = byTest('connection-disconnect-dialog') ?? (document.body.querySelector('[data-testid="connection-disconnect-dialog"]') as HTMLElement | null)
-    expect(dialog?.textContent).toContain(VERBINDEN_TEXTS.de.disconnect.legacyText.replaceAll('{app}', APP).replaceAll('{partner}', PARTNER))
+    expect(dialog?.textContent).toContain(VERBINDEN_TEXTS.en.disconnect.legacyText.replaceAll('{app}', APP).replaceAll('{partner}', PARTNER))
     await confirmDialog()
     expect(calls.at(-1)).toMatchObject({ path: `/api/connect/partners/${PARTNER}`, method: 'DELETE' })
     await show(<ConnectionCard key="older" app={APP} view={view({ state: 'legacy', account: null, legacy: { ...legacy, can_end: false } })} request={request} defaultOpen />)
@@ -461,14 +461,14 @@ describe('the cards of all partners', () => {
     answers['GET /api/connect/partners'] = [view({ state: 'none' })]
     expect(carryProblem({ partner: PARTNER, code: 'partner_off' })).toBe(true)
     await show(<ConnectionsArea app={APP} request={request} />)
-    expect(byTest('connection-problem')?.textContent).toBe(VERBINDEN_TEXTS.de.errors.partner_off)
+    expect(byTest('connection-problem')?.textContent).toBe(VERBINDEN_TEXTS.en.errors.partner_off)
     expect(byTest('connections-problem')).toBeNull()
     await show(<ConnectionsArea key="again" app={APP} request={request} />)
     expect(byTest('connection-problem')).toBeNull()
     // A refusal that names no partner of the list stands above the cards.
     carryProblem({ partner: null, code: 'return_invalid' })
     await show(<ConnectionsArea key="none" app={APP} request={request} />)
-    expect(byTest('connections-problem')?.textContent).toBe(VERBINDEN_TEXTS.de.errors.return_invalid)
+    expect(byTest('connections-problem')?.textContent).toBe(VERBINDEN_TEXTS.en.errors.return_invalid)
   })
 })
 
@@ -483,7 +483,7 @@ describe('the consent page', () => {
     account_card: { name: 'Kim Example', username: 'kim', picture: null, color: null },
     partner_may: Object.entries(GRANTS).map(([id, level]) => ({ id, level, areas: true })),
     app_may: Object.entries(USES).map(([id, level]) => ({ id, level, areas: true })),
-    areas: [{ id: 11, name: 'Zuhause' }, { id: 12, name: 'Garten' }],
+    areas: [{ id: 11, name: 'Zuhause' }, { id: 12, name: 'Garden' }],
     replaces: false,
   }
 
@@ -491,10 +491,10 @@ describe('the consent page', () => {
     answers['GET /api/connect/consent'] = info
     answers['POST /api/connect/consent'] = { redirect: 'https://time.example.com/connect/return?code=x&state=s1' }
     await show(<ConsentPage request={request} search={search} navigate={(url) => went.push(url)} />)
-    expect(box.textContent).toContain(`${PARTNER} möchte sich mit ${APP} verbinden`)
+    expect(box.textContent).toContain(`${PARTNER} wants to connect with ${APP}`)
     // B1 (0.1.8): the account with its shown name, its user name and its picture (the letter, where it has none).
     expect(byTest('consent-account-name')?.textContent).toBe('Kim Example (kim)')
-    expect(byTest('consent-account')?.textContent).toContain('Angemeldet als')
+    expect(byTest('consent-account')?.textContent).toContain('Signed in as')
     expect(byTest('consent-account-picture')?.textContent).toBe('K')
     expect(box.textContent).not.toContain('Angemeldet als kim.')
     // B4 (0.1.8): a direction in which an app may do nothing has no box.
@@ -502,7 +502,7 @@ describe('the consent page', () => {
     else expect(byTest('consent-partner-may')).toBeNull()
     if (FIRST_USE) expect(byTest('consent-app-may')?.textContent).toContain(word(PARTNER, FIRST_USE))
     else expect(byTest('consent-app-may')).toBeNull()
-    expect(box.textContent).not.toContain(VERBINDEN_TEXTS.de.card.onlyCheck)
+    expect(box.textContent).not.toContain(VERBINDEN_TEXTS.en.card.onlyCheck)
     await click('consent-all-areas')
     await click('consent-area-12')
     await click('consent-allow')
@@ -514,16 +514,16 @@ describe('the consent page', () => {
     answers['GET /api/connect/consent'] = info
     answers['POST /api/connect/consent'] = { redirect: 'https://time.example.com/connect/return?error=access_denied' }
     await show(<ConsentPage request={request} search={search} navigate={(url) => went.push(url)} />)
-    // MCP 20 (0.1.4): "Ablehnen" secondary with X on the left, "Verbinden erlauben" primary with a check on the right.
+    // MCP 20 (0.1.4): "Decline" secondary with X on the left, "Allow connecting" primary with a check on the right.
     const pair = Array.from(box.querySelectorAll<HTMLElement>('[data-testid="consent-decline"], [data-testid="consent-allow"]'))
     expect(pair.map((found) => [found.dataset.testid, found.dataset.kind, found.dataset.icon, found.textContent])).toEqual([
-      ['consent-decline', 'secondary', 'X', 'Ablehnen'],
-      ['consent-allow', 'primary', 'Check', 'Verbinden erlauben'],
+      ['consent-decline', 'secondary', 'X', 'Decline'],
+      ['consent-allow', 'primary', 'Check', 'Allow connecting'],
     ])
     await click('consent-decline')
     expect(calls.at(-1)).toMatchObject({ body: { allow: false } })
     await show(<ConsentPage key="broken" request={request} search="?client_id=x" />)
-    expect(byTest('consent-problem')?.textContent).toBe(VERBINDEN_TEXTS.de.consent.broken)
+    expect(byTest('consent-problem')?.textContent).toBe(VERBINDEN_TEXTS.en.consent.broken)
   })
 
   it('stands in the middle of the window, in every app the same (B5, V48)', async () => {
@@ -548,7 +548,7 @@ describe('the consent page', () => {
     answers['GET /api/connect/consent'] = { ...info, partner_sends_person: true }
     await show(<ConsentPage request={request} search={search} navigate={(url) => went.push(url)} />)
     expect(byTest('consent-partner-sends-person')?.textContent).toBe(
-      VERBINDEN_TEXTS.de.card.receivesPerson.replaceAll('{partner}', PARTNER).replaceAll('{app}', APP),
+      VERBINDEN_TEXTS.en.card.receivesPerson.replaceAll('{partner}', PARTNER).replaceAll('{app}', APP),
     )
     expect(byTest('consent-app-sends-person')).toBeNull()
   })
@@ -557,13 +557,13 @@ describe('the consent page', () => {
     refuse['GET /api/connect/consent'] = { code: 'local_off', app: 'nexfolk' }
     await show(<ConsentPage request={request} search={search} />)
     const said = byTest('consent-problem')?.textContent ?? ''
-    expect(said).toBe(VERBINDEN_TEXTS.de.errors.local_off.replaceAll('{app}', 'nexfolk'))
-    expect(said.startsWith('nexfolk fragt')).toBe(true)
-    expect(said).toContain('Server › Verbindungen › Andere nex-Apps')
+    expect(said).toBe(VERBINDEN_TEXTS.en.errors.local_off.replaceAll('{app}', 'nexfolk'))
+    expect(said.startsWith('nexfolk asks')).toBe(true)
+    expect(said).toContain('Server › Connections › Other nex apps')
     // The app's own name, where it gives one.
     refuse['GET /api/connect/consent'] = { code: 'local_off' }
     await show(<ConsentPage key="own" app={APP} request={request} search={search} />)
-    expect(byTest('consent-problem')?.textContent?.startsWith(`${APP} fragt`)).toBe(true)
+    expect(byTest('consent-problem')?.textContent?.startsWith(`${APP} asks`)).toBe(true)
     for (const words of Object.values(VERBINDEN_TEXTS)) {
       for (const text of Object.values(words.errors)) expect(text).not.toMatch(/Allgemein|General|Général/)
     }
@@ -619,7 +619,7 @@ describe('the page back from the partner', () => {
       Object.defineProperty(window, 'sessionStorage', storage)
     }
     expect(went).toEqual([])
-    expect(byTest('return-problem')?.textContent).toBe(VERBINDEN_TEXTS.de.errors.return_invalid)
+    expect(byTest('return-problem')?.textContent).toBe(VERBINDEN_TEXTS.en.errors.return_invalid)
   })
 })
 
@@ -667,7 +667,7 @@ describe("the operator's card", () => {
     expect(byTest(`connections-mark-${PARTNER}`)?.getAttribute('src')?.startsWith('data:image/svg+xml,')).toBe(true)
     expect(byTest(`connections-mark-${SECOND}`)).not.toBeNull()
     expect(box.querySelectorAll('[data-testid^="connections-save-"]')).toHaveLength(0)
-    // Nothing is kept before "Speichern".
+    // Nothing is kept before "Save".
     await click('connections-local')
     await typeInto(`connections-address-${PARTNER}`, 'https://partner.example.com')
     await typeInto(`connections-address-${SECOND}`, 'https://second.example.com')
@@ -678,9 +678,9 @@ describe("the operator's card", () => {
       method: 'PUT',
       body: { connections: true, local: true, addresses: { [PARTNER]: 'https://partner.example.com', [SECOND]: 'https://second.example.com' } },
     })
-    expect(byTest('connections-saved')?.textContent).toBe(`Gespeichert: Verbindungen ins eigene Netz, ${PARTNER}, ${SECOND}.`)
-    expect(byTest(`connections-field-${PARTNER}`)?.textContent).toContain(`Gefunden: ${PARTNER} 0.9.0`)
-    expect(byTest(`connections-field-${SECOND}`)?.textContent).toContain(`dort antwortet nextime, nicht ${SECOND}`)
+    expect(byTest('connections-saved')?.textContent).toBe(`Saved: Connections into the local network, ${PARTNER}, ${SECOND}.`)
+    expect(byTest(`connections-field-${PARTNER}`)?.textContent).toContain(`Found: ${PARTNER} 0.9.0`)
+    expect(byTest(`connections-field-${SECOND}`)?.textContent).toContain(`nextime answers there, not ${SECOND}`)
     expect((byTest('connections-local') as HTMLInputElement).checked).toBe(true)
   })
 
@@ -691,8 +691,8 @@ describe("the operator's card", () => {
     await show(<ConnectionsOperatorCard app={APP} request={request} />)
     await typeInto(`connections-address-${PARTNER}`, 'ftp://x')
     await click('connections-save')
-    expect(byTest(`connections-field-${PARTNER}`)?.textContent).toContain(VERBINDEN_TEXTS.de.errors.address_invalid)
-    expect(byTest('connections-saved')?.textContent).toBe(VERBINDEN_TEXTS.de.operator.notSaved)
+    expect(byTest(`connections-field-${PARTNER}`)?.textContent).toContain(VERBINDEN_TEXTS.en.errors.address_invalid)
+    expect(byTest('connections-saved')?.textContent).toBe(VERBINDEN_TEXTS.en.operator.notSaved)
   })
 
   it('an address another app passed on waits at its field, taken with a click after a check (B16)', async () => {
@@ -701,10 +701,10 @@ describe("the operator's card", () => {
     answers['GET /api/connect/admin'] = admin
     answers[`POST /api/connect/admin/suggestions/${PARTNER}`] = { ...admin, suggestions: [suggestion], saved: [], checks: { [PARTNER]: { ok: false, code: 'unreachable', app: null, version: null } } }
     await show(<ConnectionsOperatorCard app={APP} request={request} />)
-    expect(byTest(`connections-suggestion-${PARTNER}`)?.textContent).toContain(`${SECOND} kennt ${PARTNER} unter https://partner.example.com. Übernehmen?`)
+    expect(byTest(`connections-suggestion-${PARTNER}`)?.textContent).toContain(`${SECOND} knows ${PARTNER} at https://partner.example.com. Take it over?`)
     await click(`connections-take-${PARTNER}`)
     expect(calls.at(-1)).toMatchObject({ path: `/api/connect/admin/suggestions/${PARTNER}`, method: 'POST' })
-    expect(byTest(`connections-not-taken-${PARTNER}`)?.textContent).toContain('Nicht übernommen:')
+    expect(byTest(`connections-not-taken-${PARTNER}`)?.textContent).toContain('Not taken over:')
     expect((byTest(`connections-address-${PARTNER}`) as HTMLInputElement).value).toBe('')
     answers[`POST /api/connect/admin/suggestions/${PARTNER}`] = {
       ...admin,
@@ -716,6 +716,6 @@ describe("the operator's card", () => {
     await click(`connections-take-${PARTNER}`)
     expect(byTest(`connections-suggestion-${PARTNER}`)).toBeNull()
     expect((byTest(`connections-address-${PARTNER}`) as HTMLInputElement).value).toBe('https://partner.example.com')
-    expect(byTest(`connections-field-${PARTNER}`)?.textContent).toContain(`Gefunden: ${PARTNER} 0.9.0`)
+    expect(byTest(`connections-field-${PARTNER}`)?.textContent).toContain(`Found: ${PARTNER} 0.9.0`)
   })
 })

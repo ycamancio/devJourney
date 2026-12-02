@@ -1,6 +1,6 @@
 /**
  * Photos on the pages around them: a large photo keeps the shape it has and opens in the big view when tapped (the day
- * read, a shared day), small tiles open it too, and the menu offers "Fotos" from the first photo on.
+ * read, a shared day), small tiles open it too, and the menu offers "Photos" from the first photo on.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -108,17 +108,17 @@ describe('the day read', () => {
       </Routes>,
       '/tag/2026-10-04',
     )
-    await act(async () => box.querySelectorAll<HTMLElement>('button[aria-label="Foto"]')[1].click())
+    await act(async () => box.querySelectorAll<HTMLElement>('button[aria-label="Photo"]')[1].click())
     await until(bigView, 'the big view')
     // The original, and the arrows run through all the photos of the day.
     expect(viewed()).toBe(`/api/photos/${TALL}`)
-    expect(bigView()!.textContent).toContain('3 von 4')
+    expect(bigView()!.textContent).toContain('3 of 4')
     await act(async () => bigView()!.querySelector<HTMLElement>('[data-close]')!.click())
     await until(() => bigView() === null, 'the view closing')
     await act(async () => box.querySelector<HTMLElement>('[data-cover-open]')!.click())
     await until(bigView, 'the big view')
     expect(viewed()).toBe(`/api/photos/${COVER}`)
-    expect(bigView()!.textContent).toContain('1 von 4')
+    expect(bigView()!.textContent).toContain('1 of 4')
   })
 })
 
@@ -132,11 +132,11 @@ describe('a shared day', () => {
     )
     const previews = [...box.querySelectorAll<HTMLImageElement>('img[data-photo-preview]')]
     expect(previews.map((image) => image.getAttribute('src'))).toEqual([`/api/shared/7/2026-10-04/photos/${WIDE}/preview`, `/api/shared/7/2026-10-04/photos/${TALL}/preview`])
-    await act(async () => box.querySelectorAll<HTMLElement>('button[aria-label="Foto"]')[0].click())
+    await act(async () => box.querySelectorAll<HTMLElement>('button[aria-label="Photo"]')[0].click())
     await until(bigView, 'the big view')
     expect(viewed()).toBe(`/api/shared/7/2026-10-04/photos/${WIDE}`)
     // Who a day is shared with cannot delete the owner's photo.
-    expect(bigView()!.querySelector('[aria-label="Foto löschen"]')).toBeNull()
+    expect(bigView()!.querySelector('[aria-label="Delete photo"]')).toBeNull()
   })
 })
 
@@ -153,9 +153,9 @@ describe('the menu', () => {
       </Routes>,
       '/',
     )
-    await until(() => entries().includes('Fotos'), 'the entry')
-    expect(entries()).toEqual(['Heute', 'Tagebuch', 'Fotos', 'Statistik', 'Zeitkapseln', 'Geteilt'])
-    // The bar of a phone holds five: there "Fotos" is a button in the header.
+    await until(() => entries().includes('Photos'), 'the entry')
+    expect(entries()).toEqual(['Today', 'Devotionals', 'Photos', 'Statistics', 'Time capsules', 'Shared', 'Backgrounds', 'API usage'])
+    // The bar of a phone holds five: there "Photos" is a button in the header.
     expect([...box.querySelectorAll('main ~ nav a')].map((link) => link.getAttribute('href'))).toEqual(['/', '/tagebuch', '/statistik', '/zeitkapseln', '/geteilt'])
     // Five equal parts that may shrink, each word cut rather than pushing the bar wider than the phone.
     for (const link of box.querySelectorAll('main ~ nav a')) {
@@ -163,7 +163,7 @@ describe('the menu', () => {
       expect(link.className).toMatch(/\bflex-1\b/)
       expect(link.querySelector('span.truncate')).not.toBeNull()
     }
-    expect(box.querySelector('main a[href="/fotos"]')?.getAttribute('aria-label')).toBe('Fotos')
+    expect(box.querySelector('main a[href="/fotos"]')?.getAttribute('aria-label')).toBe('Photos')
   })
 
   it('has no such entry without a photo', async () => {
@@ -177,7 +177,7 @@ describe('the menu', () => {
       '/',
     )
     await idle()
-    expect(entries()).toEqual(['Heute', 'Tagebuch', 'Statistik', 'Zeitkapseln', 'Geteilt'])
+    expect(entries()).toEqual(['Today', 'Devotionals', 'Statistics', 'Time capsules', 'Shared', 'Backgrounds', 'API usage'])
     expect(box.querySelector('a[href="/fotos"]')).toBeNull()
   })
 
@@ -186,7 +186,7 @@ describe('the menu', () => {
       <Routes>
         <Route path="/" element={<AppShell />}>
           <Route index element={<p>Heute</p>} />
-          <Route path="settings" element={<p>Einstellungen hier</p>} />
+          <Route path="settings" element={<p>Settings here</p>} />
         </Route>
       </Routes>,
       '/',
@@ -197,14 +197,14 @@ describe('the menu', () => {
     // At the foot of the sidebar picture, name and gear; in the phone's header the picture alone.
     expect(sidebar.closest('aside')).not.toBeNull()
     expect(sidebar.getAttribute('href')).toBe('/settings')
-    expect(sidebar.getAttribute('aria-label')).toBe('Jule · Einstellungen')
+    expect(sidebar.getAttribute('aria-label')).toBe('Jule · Settings')
     expect(sidebar.textContent).toBe('JJule')
     expect(sidebar.querySelector('svg.lucide-settings')).not.toBeNull()
     expect(phone.closest('main')).not.toBeNull()
     expect(phone.getAttribute('href')).toBe('/settings')
     expect(phone.textContent).toBe('J')
     await act(async () => sidebar.click())
-    expect(box.textContent).toContain('Einstellungen hier')
+    expect(box.textContent).toContain('Settings here')
     expect(sidebar.getAttribute('aria-current')).toBe('page')
   })
 })

@@ -6,7 +6,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 
-import de from '../i18n/de.json'
+
 import en from '../i18n/en.json'
 import i18n from '../i18n'
 import catalog from './catalog.json'
@@ -29,7 +29,7 @@ describe('the illustrations', () => {
   })
 
   it('are named in both languages', () => {
-    for (const texts of [de, en]) {
+    for (const texts of [en]) {
       for (const motif of MOTIFS) expect(texts.covers.motifs[motif.id as keyof typeof texts.covers.motifs]).toBeTruthy()
       for (const group of GROUPS) expect(texts.covers.groups[group as keyof typeof texts.covers.groups]).toBeTruthy()
       for (const time of TIMES) expect(texts.covers.times[time]).toBeTruthy()
@@ -38,7 +38,7 @@ describe('the illustrations', () => {
   })
 
   it('each render as a picture with its name', () => {
-    void i18n.changeLanguage('de')
+    void i18n.changeLanguage('en')
     const names = new Set<string>()
     for (const id of ALL_ILLUS) {
       const markup = renderToStaticMarkup(

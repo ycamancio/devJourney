@@ -133,14 +133,15 @@ describe('a week', () => {
   it('shows seven days, the free ones dashed, and its numbers', async () => {
     await show()
     expect(calls.find((call) => call.url.startsWith('/api/review/'))!.url).toBe('/api/review/week')
-    expect(box.querySelector('h1')!.textContent).toBe('Deine Woche')
-    expect(box.querySelector('header p')!.textContent).toBe('28. September bis 4. Oktober')
+    expect(box.querySelector('h1')!.textContent).toBe('Your week')
+    expect(box.querySelector('header p')!.textContent).toBe('September 28 to October 4')
     const strip = box.querySelector('[data-strip]')!
     expect(strip.children).toHaveLength(7)
     expect(strip.querySelectorAll('[data-free]')).toHaveLength(5)
     expect(strip.textContent).toContain('Mo 28.')
-    expect(strip.textContent).toContain('frei geblieben')
-    expect(tiles()).toEqual(['2von 7 Tagen geschrieben', '7,3Laune im Schnitt, Vorwoche 6,0', '1.234Wörter', '3Fotos'])
+    expect(strip.textContent).toContain('left free')
+    // No rating tile: the devotional journal has no ratings.
+    expect(tiles()).toEqual(['2of 7 days written', '1,234Words', '3Photos'])
   })
 
   it('keeps titles as text', async () => {
@@ -149,42 +150,30 @@ describe('a week', () => {
     expect((window as { __xss?: number }).__xss).toBeUndefined()
   })
 
-  it('draws the value per day and leads to the best day', async () => {
-    await show()
-    const line = box.querySelector('svg[aria-label="Laune je Tag"]')!
-    expect(line.querySelectorAll('circle')).toHaveLength(3)
-    const best = box.querySelector<HTMLAnchorElement>('a[data-best]')!
-    expect(best.getAttribute('href')).toBe('/tag/2026-09-30')
-    expect(best.textContent).toContain('Bester Tag der Woche')
-    expect(best.textContent).toContain('Laune 9/10')
-    expect(box.textContent).toContain('Worum es ging')
-    expect(box.textContent).toContain('#garten 2')
-  })
 
   it('goes back as far as the server says, and not forward past the last week', async () => {
     await show()
-    expect(button('Danach')!.hasAttribute('disabled')).toBe(true)
+    expect(button('Later')!.hasAttribute('disabled')).toBe(true)
     review = week({ start: '2026-09-21', end: '2026-09-27', prev: null, next: '2026-09-28' })
-    await click(button('Davor'))
+    await click(button('Earlier'))
     expect(box.querySelector('[data-where]')!.textContent).toBe('/rueckblick/woche/2026-09-21')
     expect(calls.filter((call) => call.url.startsWith('/api/review/')).at(-1)!.url).toBe('/api/review/week?start=2026-09-21')
-    expect(button('Davor')!.hasAttribute('disabled')).toBe(true)
-    expect(button('Danach')!.hasAttribute('disabled')).toBe(false)
+    expect(button('Earlier')!.hasAttribute('disabled')).toBe(true)
+    expect(button('Later')!.hasAttribute('disabled')).toBe(false)
   })
 
   it('switches between week and month', async () => {
     await show()
     review = month()
-    await click(button('Monat'))
+    await click(button('Month'))
     expect(box.querySelector('[data-where]')!.textContent).toBe('/rueckblick/monat')
-    expect(box.querySelector('h1')!.textContent).toBe('Dein September')
+    expect(box.querySelector('h1')!.textContent).toBe('Your September')
   })
 
-  it('says so without a value and without pages', async () => {
+  it('says so without pages', async () => {
     review = week({ value: null, mean: null, mean_before: null, best: null, written: 0, tags: [], days: week().days.map((day) => ({ ...day, page: null, value: null })) })
     await show()
-    expect(tiles()[1]).toBe('keinekein Wert gefragt')
-    expect(box.textContent).toContain('In dieser Woche ist keine Seite entstanden.')
+    expect(box.textContent).toContain('No page was written this week.')
     expect(box.querySelector('a[data-best]')).toBeNull()
     expect(box.querySelector('[data-summary]')).toBeNull()
   })
@@ -201,8 +190,6 @@ describe('a month', () => {
     expect(cells[0].textContent).toBe('')
     expect(cells[1].textContent).toBe('1')
     expect(collage.querySelector('a[href="/tag/2026-09-15"]')).not.toBeNull()
-    expect(tiles()[1]).toBe('8,0Laune im Schnitt, August 5,5')
-    expect(box.textContent).toContain('Bester Tag im Monat')
   })
 })
 
@@ -210,21 +197,21 @@ describe('the summary', () => {
   it('comes only on a press and says where the pages go', async () => {
     await show()
     const card = box.querySelector('[data-summary]')!
-    expect(card.textContent).toContain('Die Woche in ein paar Sätzen')
-    expect(card.textContent).toContain('Mit dem lokalen Modell eures Servers. Nichts verlässt das Haus.')
+    expect(card.textContent).toContain('The week in a few sentences')
+    expect(card.textContent).toContain('With the local model of your server. Nothing leaves the house.')
     expect(calls.some((call) => call.url.endsWith('/summary'))).toBe(false)
-    await click(button('Zusammenfassen'))
+    await click(button('Sum it up'))
     const sent = calls.find((call) => call.url.endsWith('/summary'))!
     expect(sent).toEqual({ method: 'POST', url: '/api/review/week/summary', body: { start: '2026-09-28' } })
     await until(() => card.querySelectorAll('p.font-serif, .font-serif p').length === 2)
     expect(card.textContent).toContain('Am Mittwoch war ich am See.')
-    expect(button('Zusammenfassen')).toBeUndefined()
+    expect(button('Sum it up')).toBeUndefined()
   })
 
   it('names the service on the internet', async () => {
     ai = { ...ai, provider: 'openai', to: 'ai.example.com' }
     await show()
-    expect(box.querySelector('[data-summary]')!.textContent).toContain('Deine Seiten dieser Woche gehen dabei an ai.example.com.')
+    expect(box.querySelector('[data-summary]')!.textContent).toContain('Your pages of this week go to ai.example.com for this.')
   })
 
   it('is not there without the AI', async () => {
@@ -236,8 +223,8 @@ describe('the summary', () => {
   it('says what went wrong in its own words', async () => {
     summary = { status: 409, body: { detail: { code: 'ai_no_pages', message: 'x' } } }
     await show()
-    await click(button('Zusammenfassen'))
-    expect(box.querySelector('[data-summary]')!.textContent).toContain('In dieser Zeit gibt es keine Seite zum Zusammenfassen.')
-    expect(button('Zusammenfassen')!.hasAttribute('disabled')).toBe(false)
+    await click(button('Sum it up'))
+    expect(box.querySelector('[data-summary]')!.textContent).toContain('There is no page in this time to sum up.')
+    expect(button('Sum it up')!.hasAttribute('disabled')).toBe(false)
   })
 })

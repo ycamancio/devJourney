@@ -65,6 +65,24 @@ def schema() -> None:
 
 
 @pytest.fixture(autouse=True)
+def seeded_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The values machinery stays for older data; its tests start every account with the old starting values."""
+    from app.services import diary
+
+    monkeypatch.setattr(diary, "SEED_VALUES", True)
+
+
+
+@pytest.fixture(autouse=True)
+def no_starting_templates(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The template machinery's tests begin without the devotional starting templates (``test_devotionals`` turns
+    them on)."""
+    from app.services import templates
+
+    monkeypatch.setattr(templates, "SEED_TEMPLATES", False)
+
+
+@pytest.fixture(autouse=True)
 def never_restart(monkeypatch: pytest.MonkeyPatch) -> None:
     """A restore ends the process to be started again (the shared module sicherung): never the test run's."""
     from app.vendor.nexsicherung import restore

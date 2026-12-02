@@ -58,7 +58,7 @@ export function StorageArea({ children }: { children?: ReactNode }) {
       details={details}
       language={languageOf(i18n.language)}
       when={(iso, language) => momentInZone(iso, language, me?.profile.timezone)}
-      blockedText={{ backup_other_master_key: { de: i18n.getFixedT('de')('server.otherMasterKey'), en: i18n.getFixedT('en')('server.otherMasterKey') } }}
+      blockedText={{ backup_other_master_key: { en: i18n.getFixedT('en')('server.otherMasterKey') } }}
     >
       {children}
     </SharedStorageArea>

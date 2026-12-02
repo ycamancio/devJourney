@@ -19,7 +19,6 @@ import { useAuth } from '../state/auth'
 import type { TodayState } from '../state/today'
 import { Avatar } from './Avatar'
 import { Dialog } from './Dialog'
-import { Scale } from './Scale'
 
 const PRIMARY = 'inline-flex h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-[0.95rem] font-semibold text-accent-ink shadow-soft transition hover:brightness-105 disabled:pointer-events-none disabled:opacity-50'
 const GHOST = 'inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[0.95rem] font-semibold text-ink-2 transition hover:bg-sheet-2 disabled:pointer-events-none disabled:opacity-50'
@@ -392,8 +391,6 @@ export function ShortEntry({ today, onClose, now }: { today: TodayState; onClose
   const { me } = useAuth()
   const navigate = useNavigate()
   const data = today.data
-  const value = data?.values.find((item) => item.active && !item.unreadable) ?? null
-  const [rating, setRating] = useState<number | undefined>(value ? data?.day?.values[value.id] : undefined)
   const [line, setLine] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<{ code: string; values: Record<string, unknown> } | null>(null)
@@ -402,15 +399,14 @@ export function ShortEntry({ today, onClose, now }: { today: TodayState; onClose
   const notes = data.notes
   const photos = data.photos.filter((photo) => !photo.on_note && !notes.some((note) => note.photo_id === photo.id))
   const cover = data.day?.cover_chosen ? data.day.cover : defaultCover(data.date, data.day?.tags ?? [], photos, timeOfHour(hourIn(moment, me?.profile?.timezone)))
-  const ok = line.trim().length > 0 && (value === null || rating !== undefined)
-  const named = value ? { value: value.name } : {}
+  const ok = line.trim().length > 0
 
   const save = async () => {
     if (!ok || busy) return
     setBusy(true)
     setProblem(null)
     try {
-      await diaryApi.short(data.date, { text: line.trim(), title: longDate(data.date, i18n.language), cover, ...(value && rating !== undefined ? { rating } : {}) })
+      await diaryApi.short(data.date, { text: line.trim(), title: longDate(data.date, i18n.language), cover })
       let notice = t('write.savedPlain')
       try {
         const streak = (await diaryApi.today()).streak
@@ -427,17 +423,8 @@ export function ShortEntry({ today, onClose, now }: { today: TodayState; onClose
 
   return (
     <Dialog title={t('short.title')} onClose={onClose}>
-      <p className="-mt-2 mb-5 text-sm text-ink-2">{value ? t('short.intro', named) : t('short.introNoValue')}</p>
+      <p className="-mt-2 mb-5 text-sm text-ink-2">{t('short.introNoValue')}</p>
       <div className="space-y-5">
-        {value && (
-          <div>
-            <div className="mb-2 flex items-baseline justify-between gap-3">
-              <p className="text-sm font-bold text-ink-2">{t('short.how')}</p>
-              <span className="truncate text-xs text-muted">{value.name}</span>
-            </div>
-            <Scale label={value.name} value={rating} onChange={(next) => setRating(next ?? undefined)} low={value.low} high={value.high} />
-          </div>
-        )}
         <div>
           <p className="mb-2 text-sm font-bold text-ink-2">{t('short.sentence')}</p>
           <input

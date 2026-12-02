@@ -17,7 +17,7 @@ import { idle } from '../test/wait'
 
 const setMe = vi.fn()
 const me: Me = {
-  id: 1, name: 'jule', display_name: 'Jule', role: 'member', sign_in: 'password', email: 'jule@example.com', language: 'de',
+  id: 1, name: 'jule', display_name: 'Jule', role: 'member', sign_in: 'password', email: 'jule@example.com', language: 'en',
   two_factor: true, totp: true, passkeys: 0, two_factor_recovery_left: 10, avatar: null, version: '0.1.0', whats_new_seen: '0.1.0',
   profile: { palette: 'salbei', mode: 'light', layout: 'page', quick_start: true, journal: 'blog', timezone: 'Europe/Berlin', timezone_source: 'browser', ai: true },
 }
@@ -78,30 +78,30 @@ async function click(target: HTMLElement): Promise<void> {
 describe('the themes of the account', () => {
   it('shows five colours, each as a light and a dark picture, with the current one marked', () => {
     const names = [...box.querySelectorAll<HTMLButtonElement>('[role="radiogroup"] button[data-kind="tile"]')].map((item) => item.textContent ?? '')
-    const five = ['Salbei', 'Terrakotta', 'Pflaume', 'Altrosa', 'Tinte']
+    const five = ['Sage', 'Terracotta', 'Plum', 'Dusty rose', 'Ink']
     expect(five.every((name) => names.some((text) => text.includes(name)))).toBe(true)
     expect(box.querySelectorAll('[data-swatch="light"]')).toHaveLength(5)
     expect(box.querySelectorAll('[data-swatch="dark"]')).toHaveLength(5)
-    expect(choice('Salbei').getAttribute('aria-checked')).toBe('true')
-    // A tile says what it is as the kit's buttons do (plan "Einstellungen": every button from the kit or marked so).
-    expect([choice('Salbei').getAttribute('role'), choice('Salbei').dataset.size, choice('Salbei').dataset.icon]).toEqual(['radio', 'md', 'Palette'])
-    expect(choice('Tinte').getAttribute('aria-checked')).toBe('false')
+    expect(choice('Sage').getAttribute('aria-checked')).toBe('true')
+    // A tile says what it is as the kit's buttons do (plan "Settings": every button from the kit or marked so).
+    expect([choice('Sage').getAttribute('role'), choice('Sage').dataset.size, choice('Sage').dataset.icon]).toEqual(['radio', 'md', 'Palette'])
+    expect(choice('Ink').getAttribute('aria-checked')).toBe('false')
   })
 
   it('applies a colour at once, saves it with the account and keeps it as the preview for the next load', async () => {
-    await click(choice('Pflaume'))
+    await click(choice('Plum'))
     expect(document.documentElement.getAttribute('data-palette')).toBe('pflaume')
     expect(sent).toEqual([{ palette: 'pflaume' }])
     expect(storedPalette()).toBe('pflaume')
-    expect(choice('Pflaume').getAttribute('aria-checked')).toBe('true')
+    expect(choice('Plum').getAttribute('aria-checked')).toBe('true')
     // Sage is the page's own colour: it needs no attribute.
-    await click(choice('Salbei'))
+    await click(choice('Sage'))
     expect(document.documentElement.hasAttribute('data-palette')).toBe(false)
     expect(sent.at(-1)).toEqual({ palette: 'salbei' })
   })
 
   it('saves light and dark apart from the colour', async () => {
-    const dark = [...box.querySelectorAll<HTMLButtonElement>('button[role="radio"]')].find((item) => item.textContent === 'Dunkel')!
+    const dark = [...box.querySelectorAll<HTMLButtonElement>('button[role="radio"]')].find((item) => item.textContent === 'Dark')!
     await click(dark)
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
     expect(sent).toEqual([{ mode: 'dark' }])

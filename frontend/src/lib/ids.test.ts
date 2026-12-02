@@ -1,5 +1,4 @@
 /** Ids for notes are made in the browser, on plain http too, and are UUIDs the server takes. */
-import { shouldOpenQuick } from '../components/AppShell'
 import { shouldReportZone } from '../state/auth'
 import { cleanNote } from '../state/today'
 import { newId } from './ids'
@@ -18,16 +17,6 @@ describe('a note id', () => {
     } finally {
       vi.unstubAllGlobals()
     }
-  })
-})
-
-describe('the quick note at the start', () => {
-  it('opens on a phone at the start page, once per visit, when the person wants it', () => {
-    expect(shouldOpenQuick('/', true, 390, false)).toBe(true)
-    expect(shouldOpenQuick('/', true, 390, true)).toBe(false)
-    expect(shouldOpenQuick('/', false, 390, false)).toBe(false)
-    expect(shouldOpenQuick('/', true, 1440, false)).toBe(false)
-    expect(shouldOpenQuick('/einstellungen', true, 390, false)).toBe(false)
   })
 })
 

@@ -3,7 +3,7 @@
  * was changed here is sent, the draft goes out while typing, when the page is left and when it is hidden, a field
  * changed meanwhile elsewhere is never overwritten unseen (the other version stands there to copy from), and a photo
  * can be deleted from the cover picker. The AI writes only on the press of the button that led here, once; its
- * suggestion becomes the writing, "Länger"/"Kürzer" ask anew, and the questions to insert become subheadings.
+ * suggestion becomes the writing, "Longer"/"Shorter" ask anew, and the questions to insert become subheadings.
  */
 import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -40,7 +40,7 @@ let draftGate: Promise<void> | null = null
 let seenState: unknown = 'unset'
 /** What the AI answers next: a suggestion, or an error code. */
 let suggestion: { title: string; text: string } | string = { title: 'Kastanien', text: 'Am Abend habe ich mit Mia Kastanien gesammelt.' }
-/** Whether nexfolk is connected (the card "Aus deinen anderen Apps" offers people then). */
+/** Whether nexfolk is connected (the card "From your other apps" offers people then). */
 let folk = false
 const CONTACT = '3f2a9c1e-7b4d-4e2a-9f00-1c2d3e4f5a6b'
 
@@ -138,7 +138,7 @@ function Away() {
   return null
 }
 
-async function show(state: unknown = null, ready: () => unknown = () => box.querySelector('[contenteditable]') || box.textContent?.includes('verschlossen')): Promise<void> {
+async function show(state: unknown = null, ready: () => unknown = () => box.querySelector('[contenteditable]') || box.textContent?.includes('This day is locked')): Promise<void> {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   box = document.createElement('div')
   document.body.appendChild(box)
@@ -159,7 +159,7 @@ async function show(state: unknown = null, ready: () => unknown = () => box.quer
 }
 
 function title(): HTMLTextAreaElement {
-  return box.querySelector<HTMLTextAreaElement>('textarea[aria-label="Überschrift"]')!
+  return box.querySelector<HTMLTextAreaElement>('textarea[aria-label="Title"]')!
 }
 
 function type(field: HTMLTextAreaElement, value: string): void {
@@ -185,7 +185,7 @@ function button(text: string): HTMLButtonElement {
 }
 
 function saveButtons(): HTMLButtonElement[] {
-  return [...box.querySelectorAll<HTMLButtonElement>('button')].filter((item) => item.textContent?.includes('Speichern') && !item.textContent.includes('Fassung'))
+  return [...box.querySelectorAll<HTMLButtonElement>('button')].filter((item) => item.textContent?.includes('Save') && !item.textContent.includes('Fassung'))
 }
 
 const puts = () => calls.filter((call) => call.method === 'PUT' && call.url === `/api/days/${DATE}`)
@@ -253,12 +253,12 @@ describe('writing a day up', () => {
     await idle()
     expect(drafts()).toHaveLength(1)
     expect(drafts()[0].body).toEqual({ title: 'Halb fertig', text: '', tags: [], cover: null, base_revision: -1 })
-    expect(box.textContent).toContain('Entwurf gesichert')
+    expect(box.textContent).toContain('Draft kept')
     act(() => root.unmount())
     box.remove()
     await show()
     expect(title().value).toBe('Halb fertig')
-    expect(box.textContent).toMatch(/Dein Entwurf von \d\d:\d\d ist wieder da\./)
+    expect(box.textContent).toMatch(/Your draft from \d\d:\d\d is back\./)
   })
 
   it('sends the draft when the page is left, before the pause in typing is over', async () => {
@@ -294,10 +294,10 @@ describe('writing a day up', () => {
     type(title(), 'Abends')
     await act(async () => saveButtons()[0].click())
     await idle()
-    expect(box.textContent).toContain('Dieser Tag wurde inzwischen auf einem anderen Gerät geändert.')
+    expect(box.textContent).toContain('This day was changed on another device in the meantime.')
     expect(box.querySelector('[data-other-version]')!.textContent).toBe('Von dort\n\nVom Handy, später.')
     expect(day!.title).toBe('Von dort')
-    await act(async () => button('Meine Fassung speichern').click())
+    await act(async () => button('Save my version').click())
     await idle()
     expect(puts().map((call) => call.body!.base_revision)).toEqual([0, 1])
     // Only the title was changed here: the text from the other device stays.
@@ -312,7 +312,7 @@ describe('writing a day up', () => {
     type(title(), 'Abends')
     await act(async () => saveButtons()[0].click())
     await idle()
-    await act(async () => button('Die andere Fassung laden').click())
+    await act(async () => button('Load the other version').click())
     await idle()
     expect(title().value).toBe('Von dort')
     expect(box.querySelector('[contenteditable]')!.textContent).toBe('Vom Handy, später.')
@@ -372,18 +372,18 @@ describe('writing a day up', () => {
 
   it('deletes an own photo from the cover picker after asking, and falls back to the suggestion', async () => {
     photos = [{ id: PHOTO, date: DATE, source: 'upload', width: 10, height: 10, created_at: '2026-10-06T17:00:00+00:00' }]
-    day = page({ title: 'Mit Foto', text: 'Text.', cover: `photo:${PHOTO}`, cover_chosen: true, revision: 0 })
+    day = page({ title: 'Mit photo', text: 'Text.', cover: `photo:${PHOTO}`, cover_chosen: true, revision: 0 })
     await show()
     expect(box.querySelector('article img')!.getAttribute('src')).toBe(`/api/photos/${PHOTO}`)
-    await act(async () => button('Titelbild ändern').click())
-    await act(async () => button('Foto löschen').click())
+    await act(async () => button('Change cover').click())
+    await act(async () => button('Delete photo').click())
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
-    expect(box.textContent).toContain('Foto löschen?')
-    await act(async () => button('Löschen').click())
+    expect(box.textContent).toContain('Delete this photo?')
+    await act(async () => button('Delete').click())
     await idle()
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([`/api/photos/${PHOTO}`])
     expect(box.querySelector(`img[src^="/api/photos/${PHOTO}"]`)).toBeNull()
-    await act(async () => button('Schließen').click())
+    await act(async () => button('Close').click())
     expect(box.querySelector('article svg[role=img]')).not.toBeNull()
   })
 
@@ -394,7 +394,7 @@ describe('writing a day up', () => {
     expect(asked()[0].body).toEqual({ date: DATE, length: 'short' })
     expect(title().value).toBe('Kastanien')
     expect(box.querySelector('[contenteditable]')!.textContent).toBe('Am Abend habe ich mit Mia Kastanien gesammelt.')
-    expect(box.textContent).toContain('Ein Vorschlag. Ändere, was nicht nach dir klingt.')
+    expect(box.textContent).toContain('A suggestion. Change whatever does not sound like you.')
     // The draft keeps how the writing came about; saved, the page counts as written with the AI.
     await eventually(() => expect(drafts().at(-1)?.body).toMatchObject({ title: 'Kastanien', written_by: 'ai', ai_length: 'short' }), 'the draft')
     await act(async () => saveButtons()[0].click())
@@ -413,54 +413,16 @@ describe('writing a day up', () => {
     await show()
     await idle()
     expect(asked()).toHaveLength(0)
-    // Begun with the AI: "Kürzer" is offered, and only a press asks.
-    expect(button('Kürzer')).toBeTruthy()
-    expect(box.textContent).toContain('Ein Vorschlag.')
-  })
-
-  it('writes over a saved page only after asking: keep it, or have it written anew from all notes', async () => {
-    dayNotes = [{ id: 'n1', date: DATE, text: 'kastanien nachgetragen', unreadable: false, prompt: null, prompt_id: null, photo_id: null, created_at: '2026-10-06T16:50:00+00:00', updated_at: null }]
-    day = page({ title: 'Schon da', text: 'Selbst geschrieben.', revision: 2 })
-    const inDialog = (text: string) => [...box.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((item) => item.textContent?.trim() === text)!
-    await show({ formulate: 'long' })
-    await idle()
-    expect(box.querySelector('[role=dialog]')!.textContent).toContain('Seite neu ausformulieren?')
-    expect(asked()).toHaveLength(0)
-    await act(async () => inDialog('Seite behalten').click())
-    expect(asked()).toHaveLength(0)
-    expect(title().value).toBe('Schon da')
-    expect(box.querySelector('[contenteditable]')!.textContent).toBe('Selbst geschrieben.')
-    // The bar offers the same for notes added later, and asks the same.
-    await act(async () => button('Neu ausformulieren mit KI').click())
-    expect(box.querySelector('[role=dialog]')!.textContent).toContain('Seite neu ausformulieren?')
-    await act(async () => inDialog('Neu ausformulieren').click())
-    await idle()
-    expect(asked().map((call) => call.body)).toEqual([{ date: DATE, length: 'long' }])
-    expect(title().value).toBe('Kastanien')
-    // Nothing is saved over the page until Save.
-    expect(puts()).toHaveLength(0)
-  })
-
-  it('offers "Neu ausformulieren" over a saved page only with notes to write from and the AI on', async () => {
-    const withNote = [{ id: 'n1', date: DATE, text: 'kastanien', unreadable: false, prompt: null, prompt_id: null, photo_id: null, created_at: '2026-10-06T16:50:00+00:00', updated_at: null }]
-    for (const [notes, saved, available, offered] of [[withNote, true, true, true], [[], true, true, false], [withNote, true, false, false], [withNote, false, true, false]] as const) {
-      dayNotes = [...notes]
-      day = saved ? page({ title: 'Tag', text: 'Geschrieben.', revision: 0 }) : null
-      aiState = { provider: 'local', to: '', model: 'm', mine: available, available }
-      await show()
-      await idle()
-      expect(Boolean(button('Neu ausformulieren mit KI'))).toBe(offered)
-      act(() => root.unmount())
-      box.remove()
-    }
-    await show()
+    // Begun with the AI: "Shorter" is offered, and only a press asks.
+    expect(button('Shorter')).toBeTruthy()
+    expect(box.textContent).toContain('A suggestion. Change whatever does not sound like you.')
   })
 
   it('asks anew for "Länger", and over changes to the suggestion only after asking', async () => {
     await show({ formulate: 'short' })
     await idle()
     suggestion = { title: 'Kastanien', text: 'Ein längerer Text über den Abend mit Mia.' }
-    await act(async () => button('Länger').click())
+    await act(async () => button('Longer').click())
     await idle()
     expect(asked().map((call) => call.body!.length)).toEqual(['short', 'long'])
     expect(box.querySelector('[contenteditable]')!.textContent).toBe('Ein längerer Text über den Abend mit Mia.')
@@ -469,13 +431,13 @@ describe('writing a day up', () => {
     // page knows it.
     await until(() => drafts().some((call) => String(call.body?.text).includes('von mir geändert')), 'the change being known to the page')
     await idle()
-    await act(async () => button('Kürzer').click())
-    expect(box.textContent).toContain('Neu ausformulieren?')
+    await act(async () => button('Shorter').click())
+    expect(box.textContent).toContain('Write it up again?')
     expect(asked()).toHaveLength(2)
-    await act(async () => button('Abbrechen').click())
+    await act(async () => button('Cancel').click())
     expect(asked()).toHaveLength(2)
-    await act(async () => button('Kürzer').click())
-    await act(async () => button('Neu schreiben').click())
+    await act(async () => button('Shorter').click())
+    await act(async () => button('Write anew').click())
     await idle()
     expect(asked().map((call) => call.body!.length)).toEqual(['short', 'long', 'short'])
   })
@@ -485,14 +447,14 @@ describe('writing a day up', () => {
     draft = { title: 'Halb', text: 'Vom Vorschlag.', tags: [], cover: null, written_by: 'ai', ai_length: 'short', base_revision: -1, updated_at: '2026-10-06T17:30:00+00:00' }
     await show()
     await idle()
-    expect(button('Länger')).toBeUndefined()
+    expect(button('Longer')).toBeUndefined()
   })
 
   it('says why a suggestion failed and leaves the page to write on', async () => {
     suggestion = 'ai_unreachable'
     await show({ formulate: 'long' })
     await idle()
-    expect(box.querySelector('[role=alert]')!.textContent).toBe('Der Server erreicht den KI-Dienst nicht.')
+    expect(box.querySelector('[role=alert]')!.textContent).toBe('The server cannot reach the AI service.')
     expect(box.querySelector('[contenteditable]')).not.toBeNull()
     expect(title().value).toBe('')
   })
@@ -502,10 +464,10 @@ describe('writing a day up', () => {
     day = page({ title: 'Tag', text: 'Erster Absatz.', revision: 0 })
     await show()
     await idle()
-    expect(box.textContent).toContain('Weiterschreiben?')
+    expect(box.textContent).toContain('Keep writing?')
     const shown = () => [...box.querySelectorAll('aside li button')].map((item) => item.textContent)
     expect(shown()).toEqual(['Frage drei?', 'Frage vier?', 'Frage fünf?', 'Frage sechs?'])
-    await act(async () => button('Andere Fragen').click())
+    await act(async () => button('Other questions').click())
     expect(shown()).toEqual(['Frage eins?', 'Frage zwei?', 'Frage drei?', 'Frage vier?'])
     await act(async () => button('Frage zwei?').click())
     await idle()
@@ -516,7 +478,7 @@ describe('writing a day up', () => {
     pool = []
     await show()
     await idle()
-    expect(box.textContent).not.toContain('Weiterschreiben?')
+    expect(box.textContent).not.toContain('Keep writing?')
   })
 
   it('forgets the press that led here at once: the history state is cleared, a reload asks nothing', async () => {
@@ -524,21 +486,6 @@ describe('writing a day up', () => {
     await idle()
     expect(asked()).toHaveLength(1)
     expect(seenState).toBeNull()
-  })
-
-  it('offers "Ausformulieren" above the text of a day with notes and no page, and asks only on the press', async () => {
-    dayNotes = [{ id: 'n1', date: DATE, text: 'kastanien gesammelt', unreadable: false, prompt: null, prompt_id: null, photo_id: null, created_at: '2026-10-06T16:50:00+00:00', updated_at: null }]
-    await show()
-    await idle()
-    const offer = box.querySelector('[data-offer-ai]')!
-    expect(offer.textContent).toContain('Wird mit dem lokalen Modell eures Servers formuliert. Nichts verlässt das Haus.')
-    expect(asked()).toHaveLength(0)
-    await act(async () => [...offer.querySelectorAll<HTMLButtonElement>('[role=radio]')].find((item) => item.textContent === 'kurz')!.click())
-    await act(async () => button('Ausformulieren mit KI').click())
-    await idle()
-    expect(asked().map((call) => call.body)).toEqual([{ date: DATE, length: 'short' }])
-    expect(box.querySelector('[data-offer-ai]')).toBeNull()
-    expect(title().value).toBe('Kastanien')
   })
 
   it('offers it neither over a saved page, nor without notes, nor with the AI off', async () => {
@@ -554,52 +501,6 @@ describe('writing a day up', () => {
       box.remove()
     }
     await show()
-  })
-
-  it('takes a note for the day being written, once however often it is clicked, and then offers the AI', async () => {
-    await show()
-    await idle()
-    expect(box.querySelector('[data-offer-ai]')).toBeNull()
-    const field = box.querySelector<HTMLTextAreaElement>('textarea[aria-label="Notiz hinzufügen"]')!
-    type(field, '  kastanien im park  ')
-    await act(async () => {
-      button('Hinzufügen').click()
-      button('Hinzufügen').click()
-    })
-    await idle()
-    const sent = calls.filter((call) => call.method === 'POST' && call.url === '/api/notes')
-    expect(sent).toHaveLength(1)
-    expect(sent[0].body).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), text: 'kastanien im park', date: DATE })
-    expect(field.value).toBe('')
-    expect(box.querySelector('aside')!.textContent).toContain('kastanien im park')
-    expect(box.querySelector('[data-offer-ai]')).not.toBeNull()
-    // Enter adds the next one, with an id of its own.
-    type(field, 'abends kalt')
-    await act(async () => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
-    await idle()
-    const ids = calls.filter((call) => call.method === 'POST' && call.url === '/api/notes').map((call) => call.body!.id)
-    expect(ids).toHaveLength(2)
-    expect(ids[1]).not.toBe(ids[0])
-    expect(box.querySelector('aside')!.textContent).toContain('abends kalt')
-  })
-
-  it('asks before writing over a draft: keep it, or have it written anew', async () => {
-    dayNotes = [{ id: 'n1', date: DATE, text: 'kastanien', unreadable: false, prompt: null, prompt_id: null, photo_id: null, created_at: '2026-10-06T16:50:00+00:00', updated_at: null }]
-    draft = { title: 'Mein Entwurf', text: 'Selbst angefangen.', tags: [], cover: null, base_revision: -1, updated_at: '2026-10-06T17:30:00+00:00' }
-    await show({ formulate: 'long' })
-    await idle()
-    expect(box.textContent).toContain('Entwurf behalten?')
-    expect(asked()).toHaveLength(0)
-    await act(async () => button('Entwurf behalten').click())
-    expect(title().value).toBe('Mein Entwurf')
-    expect(asked()).toHaveLength(0)
-    // The button above the text asks the same.
-    await act(async () => button('Ausformulieren mit KI').click())
-    expect(box.textContent).toContain('Entwurf behalten?')
-    await act(async () => button('Neu ausformulieren').click())
-    await idle()
-    expect(asked()).toHaveLength(1)
-    expect(title().value).toBe('Kastanien')
   })
 
   it('keeps the title one line that wraps: no line break in it, Enter goes on to the text', async () => {
@@ -624,8 +525,8 @@ describe('the bar at the top, Ctrl+S, and locking', () => {
     expect(bar.className).toContain('top-0')
     // Back, Save and the formats are all in it; the text is not.
     expect(bar.querySelector('[role=toolbar]')).not.toBeNull()
-    expect([...bar.querySelectorAll('button')].some((item) => item.textContent?.trim() === 'Speichern')).toBe(true)
-    expect(bar.textContent).toContain('Zurück zu den Notizen')
+    expect([...bar.querySelectorAll('button')].some((item) => item.textContent?.trim() === 'Save')).toBe(true)
+    expect(bar.textContent).toContain('Back to the notes')
     expect(bar.querySelector('[contenteditable]')).toBeNull()
     expect(bar.querySelector('textarea')).toBeNull()
   })
@@ -664,27 +565,27 @@ describe('the bar at the top, Ctrl+S, and locking', () => {
   it('offers to lock a saved page, after the changes are saved', async () => {
     day = page({ title: 'Kastanien', text: 'Die Nacht war kurz.', revision: 3 })
     await show()
-    const lock = button('Für immer verschließen')
+    const lock = button('Lock for good')
     expect(lock.disabled).toBe(false)
     type(title(), 'Kastanien im Park')
-    expect(button('Für immer verschließen').disabled).toBe(true)
-    expect(button('Für immer verschließen').title).toBe('Speichere zuerst deine Änderungen, dann lässt sich der Tag verschließen.')
+    expect(button('Lock for good').disabled).toBe(true)
+    expect(button('Lock for good').title).toBe('Save your changes first, then the day can be locked.')
   })
 
   it('has no lock for a page that was never saved', async () => {
     await show()
     await typeInEditor('Ein Anfang')
-    expect([...box.querySelectorAll('button')].some((item) => item.textContent?.includes('verschließen'))).toBe(false)
+    expect([...box.querySelectorAll('button')].some((item) => item.textContent?.includes('lock'))).toBe(false)
   })
 
   it('locks only after the word is typed, then leaves for the day', async () => {
     day = page({ title: 'Kastanien', text: 'Die Nacht war kurz.', revision: 3 })
     await show()
-    await act(async () => button('Für immer verschließen').click())
+    await act(async () => button('Lock for good').click())
     const dialog = document.querySelector('[role=dialog]')!
-    expect(dialog.textContent).toContain('nie mehr ändern oder löschen')
-    expect(dialog.textContent).toContain('auch nicht von dir und nicht vom Betreiber')
-    const confirm = [...dialog.querySelectorAll('button')].find((item) => item.textContent?.includes('Für immer verschließen'))!
+    expect(dialog.textContent).toContain('Afterwards this day can never be changed or deleted again, not by you and not by the operator. Its text, title, tags, values, cover, notes and photos stay exactly as they are now. You can still share it. Only deleting the whole account takes it away.')
+    expect(dialog.textContent).toContain('Afterwards this day can never be changed or deleted again, not by you and not by the operator. Its text, title, tags, values, cover, notes and photos stay exactly as they are now. You can still share it. Only deleting the whole account takes it away.')
+    const confirm = [...dialog.querySelectorAll('button')].find((item) => item.textContent?.includes('Lock for good'))!
     expect(confirm.disabled).toBe(true)
     const input = dialog.querySelector('input')!
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
@@ -693,9 +594,9 @@ describe('the bar at the top, Ctrl+S, and locking', () => {
         setter.call(input, value)
         input.dispatchEvent(new Event('input', { bubbles: true }))
       })
-    write('verschließ')
+    write('loc')
     expect(confirm.disabled).toBe(true)
-    write('Verschließen')
+    write('LOCK')
     expect(confirm.disabled).toBe(false)
     expect(calls.some((call) => call.url.endsWith('/lock'))).toBe(false)
     await act(async () => confirm.click())
@@ -708,7 +609,7 @@ describe('the bar at the top, Ctrl+S, and locking', () => {
     day = page({ title: 'Kastanien', text: 'Die Nacht war kurz.', revision: 3, locked: true })
     await show()
     expect(box.querySelector('[contenteditable]')).toBeNull()
-    expect(box.textContent).toContain('Dieser Tag ist verschlossen. Er lässt sich nicht mehr ändern.')
+    expect(box.textContent).toContain('This day is locked. It cannot be changed any more.')
     expect(saveButtons()).toHaveLength(0)
     const event = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true })
     await act(async () => window.dispatchEvent(event))
@@ -722,23 +623,23 @@ describe('a draft older than the saved page', () => {
   const choice = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((item) => item.textContent?.trim() === text)!
 
   beforeEach(() => {
-    // Begun on revision 1; "Nur kurz" or another tab saved the page since (revision 3).
-    day = page({ title: 'Nur kurz', text: 'Müde.', revision: 3 })
+    // Begun on revision 1; "Only kurz" or another tab saved the page since (revision 3).
+    day = page({ title: 'Only kurz', text: 'Müde.', revision: 3 })
     draft = { title: 'Langer Entwurf', text: 'Am Morgen war es neblig.', tags: [], cover: null, base_revision: 1, updated_at: '2026-10-06T17:30:00+00:00' }
   })
 
   it('asks which one to edit, and the saved page throws the draft away', async () => {
     await show(null, stale)
-    expect(document.querySelector('[role=dialog]')!.getAttribute('aria-label')).toBe('Seite oder Entwurf?')
-    expect(stale()!.textContent).toBe('Seit diesem Entwurf wurde der Tag gespeichert. Welche Fassung willst du bearbeiten?')
+    expect(document.querySelector('[role=dialog]')!.getAttribute('aria-label')).toBe('Page or draft?')
+    expect(stale()!.textContent).toBe('The day was saved after this draft. Which version do you want to edit?')
     // Nothing of either is on the page while the question stands, and no draft goes out.
     expect(box.querySelector('[contenteditable]')).toBeNull()
     // Not from today: with its date.
-    expect(choice('Entwurf vom 6. Oktober, 19:30')).toBeTruthy()
-    await act(async () => choice('Gespeicherte Seite').click())
+    expect(choice('Draft from October 6, 19:30')).toBeTruthy()
+    await act(async () => choice('Saved page').click())
     await until(() => box.querySelector('[contenteditable]'), 'the editor')
     await idle()
-    expect(title().value).toBe('Nur kurz')
+    expect(title().value).toBe('Only kurz')
     expect(box.textContent).not.toContain('ist wieder da')
     expect(calls.filter((call) => call.method === 'DELETE' && call.url === `/api/days/${DATE}/draft`)).toHaveLength(1)
     expect(drafts()).toHaveLength(0)
@@ -746,17 +647,17 @@ describe('a draft older than the saved page', () => {
 
   it('brings the draft back when chosen, and a save meets the page saved since', async () => {
     await show(null, stale)
-    await act(async () => choice('Entwurf vom 6. Oktober, 19:30').click())
+    await act(async () => choice('Draft from October 6, 19:30').click())
     await until(() => box.querySelector('[contenteditable]'), 'the editor')
     await idle()
     expect(title().value).toBe('Langer Entwurf')
-    expect(box.textContent).toContain('Dein Entwurf von 19:30 ist wieder da.')
+    expect(box.textContent).toContain('Your draft from 19:30 is back.')
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
     await act(async () => saveButtons()[0].click())
     await idle()
     // Saved onto the revision the draft began on: refused, and the other version stands there to copy.
     expect(puts().map((call) => call.body!.base_revision)).toEqual([1])
-    expect(box.textContent).toContain('Dieser Tag wurde inzwischen auf einem anderen Gerät geändert.')
+    expect(box.textContent).toContain('This day was changed on another device in the meantime.')
     expect(day!.text).toBe('Müde.')
   })
 
@@ -765,7 +666,7 @@ describe('a draft older than the saved page', () => {
     draft = { ...draft!, updated_at: now.toISOString() }
     await show(null, stale)
     const time = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(now)
-    expect(choice(`Entwurf von ${time}`)).toBeTruthy()
+    expect(choice(`Draft from ${time}`)).toBeTruthy()
   })
 
   it('comes back without asking when it was begun on the page that stands', async () => {
@@ -785,17 +686,17 @@ describe('a draft older than the saved page', () => {
 
 describe('deleting the page', () => {
   it('asks first, says what stays and who loses the share, then leaves the writing page', async () => {
-    day = page({ title: 'Versehen', text: 'Nur kurz.', revision: 2 })
+    day = page({ title: 'Versehen', text: 'Only kurz.', revision: 2 })
     sharedWith = [{ id: 7, name: 'tom', display_name: 'Tom', avatar: null, with_values: false, with_notes: false, heart: null }]
     await show()
-    await act(async () => button('Seite löschen').click())
+    await act(async () => button('Delete page').click())
     await idle()
     const dialog = document.querySelector('[role=dialog]')!
-    expect(dialog.getAttribute('aria-label')).toBe('Seite löschen?')
-    expect(dialog.textContent).toContain('Deine Notizen und die Fotos des Tages bleiben')
-    expect(dialog.querySelector('[data-delete-shared]')!.textContent).toBe('Geteilt ist der Tag dann nicht mehr: Tom sieht ihn nicht mehr.')
+    expect(dialog.getAttribute('aria-label')).toBe('Delete the page?')
+    expect(dialog.textContent).toContain('The title, text, tags and values of this day are lost. Your notes and the photos of the day stay; only pictures you uploaded just for the text go with it.')
+    expect(dialog.querySelector('[data-delete-shared]')!.textContent).toBe('The day is no longer shared then: Tom will not see it any more.')
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
-    await act(async () => [...dialog.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Löschen')!.click())
+    await act(async () => [...dialog.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Delete')!.click())
     await idle()
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([`/api/days/${DATE}`])
     expect(box.textContent).toContain('woanders')
@@ -804,7 +705,7 @@ describe('deleting the page', () => {
   })
 
   it('waits for a draft on its way before it deletes, and sends none after', async () => {
-    day = page({ title: 'Versehen', text: 'Nur kurz.', revision: 2 })
+    day = page({ title: 'Versehen', text: 'Only kurz.', revision: 2 })
     let release: () => void = () => undefined
     draftGate = new Promise<void>((resolve) => {
       release = resolve
@@ -812,8 +713,8 @@ describe('deleting the page', () => {
     await show()
     type(title(), 'Doch anders')
     await until(() => drafts().length === 1, 'the draft on its way')
-    await act(async () => button('Seite löschen').click())
-    const go = () => [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((item) => item.textContent?.trim() === 'Löschen')
+    await act(async () => button('Delete page').click())
+    const go = () => [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((item) => item.textContent?.trim() === 'Delete')
     // Ready once it knows who the day is shared with (the draft is still held, so no waiting for all requests).
     await until(() => go() && !go()!.disabled, 'the question')
     await act(async () => go()!.click())
@@ -830,14 +731,14 @@ describe('deleting the page', () => {
   })
 
   it('warns that changes not saved go too, and is not there for a page never saved or a locked day', async () => {
-    day = page({ title: 'Versehen', text: 'Nur kurz.', revision: 2 })
+    day = page({ title: 'Versehen', text: 'Only kurz.', revision: 2 })
     await show()
     type(title(), 'Doch anders')
-    await act(async () => button('Seite löschen').click())
+    await act(async () => button('Delete page').click())
     await idle()
     const dialog = document.querySelector('[role=dialog]')!
-    expect(dialog.textContent).toContain('Was du hier noch nicht gespeichert hast, geht auch verloren.')
-    await act(async () => [...dialog.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Löschen')!.click())
+    expect(dialog.textContent).toContain('What you have not saved here yet is lost too.')
+    await act(async () => [...dialog.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Delete')!.click())
     await idle()
     expect(box.textContent).toContain('woanders')
     // What was typed and not saved does not come back as a draft over the deleted page.
@@ -846,20 +747,12 @@ describe('deleting the page', () => {
     box.remove()
     day = null
     await show()
-    expect(button('Seite löschen')).toBeUndefined()
+    expect(button('Delete page')).toBeUndefined()
     act(() => root.unmount())
     box.remove()
     day = page({ title: 'Fest', text: 'Bleibt.', revision: 2, locked: true })
     await show()
-    expect(button('Seite löschen')).toBeUndefined()
+    expect(button('Delete page')).toBeUndefined()
   })
 })
 
-describe('"Erst fragen lassen" in the bar', () => {
-  it('says what it does when pointed at, on a saved page with notes', async () => {
-    day = page({ title: 'Kastanien', text: 'Die Nacht war kurz.', revision: 3 })
-    dayNotes = [{ id: 'n1', date: DATE, text: 'kastanien', prompt: null, created_at: '2026-10-06T16:00:00+00:00', photo_id: null, unreadable: false }]
-    await show()
-    expect(button('Erst fragen lassen').title).toBe('Die KI stellt dir bis zu zwei Fragen zu dem, was in deinen Notizen offen bleibt. Deine Antworten kommen zu den Notizen, dann schreibt sie die Seite.')
-  })
-})

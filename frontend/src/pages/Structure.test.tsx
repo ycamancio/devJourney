@@ -1,6 +1,6 @@
 /**
- * The settings in the frame of the ui kit (plan "Einstellungen"): a navigation with "Mein Konto" for everybody and
- * "Server" for the operator in the plan's order, "Über nexdiary" set apart at the end, English slugs under
+ * The settings in the frame of the ui kit (plan "Settings"): a navigation with "My account" for everybody and
+ * "Server" for the operator in the plan's order, "Through nexdiary" set apart at the end, English slugs under
  * `/settings/<slug>`. Every card of before has exactly one place (nothing got lost on the way: "Web Push" is a card
  * under General, "Erinnerungen" is Notifications), and every address of before leads, for good, to the area that holds
  * its cards now (`/einstellungen/<deutscher slug>`, `/einstellungen?tab=…`, `/konto?tab=…`, `/ueber`).
@@ -51,13 +51,13 @@ vi.mock('./settings/PersonalCards', async (original) => ({
 vi.mock('./settings/PromptsCard', async (original) => ({ ...(await original()), ...(await import('../test/cardStubs')).cardStubs('PromptsCard') }))
 vi.mock('./settings/SecurityCards', async (original) => ({ ...(await original()), ...(await import('../test/cardStubs')).cardStubs('SecurityCard'), AccountNotices: () => null }))
 vi.mock('./settings/TemplatesCard', async (original) => ({ ...(await original()), ...(await import('../test/cardStubs')).cardStubs('TemplatesCard') }))
-vi.mock('./settings/ValuesCard', async (original) => ({ ...(await original()), ...(await import('../test/cardStubs')).cardStubs('ValuesCard') }))
+vi.mock('./settings/HermesCard', async (original) => ({ ...(await original()), ...(await import('../test/cardStubs')).cardStubs('HermesCard') }))
 vi.mock('./AboutPage', async (original) => ({ ...(await original()), ...(await import('../test/cardStubs')).cardStubs('AboutArea') }))
 
 const asked = vi.hoisted(() => ({ role: 'operator' as 'operator' | 'member' }))
 const me = (): Me =>
   ({
-    id: 1, name: 'jule', display_name: 'Jule', role: asked.role, sign_in: 'password', email: 'jule@example.com', language: 'de',
+    id: 1, name: 'jule', display_name: 'Jule', role: asked.role, sign_in: 'password', email: 'jule@example.com', language: 'en',
     two_factor: true, totp: true, passkeys: 0, two_factor_recovery_left: 10, avatar: null, version: '0.1.0', whats_new_seen: '0.1.0',
     profile: { palette: 'salbei', mode: 'light', layout: 'page', quick_start: true, journal: 'blog', timezone: 'Europe/Berlin', timezone_source: 'browser', ai: true },
   }) as Me
@@ -119,46 +119,46 @@ afterEach(() => {
 })
 
 describe('the navigation', () => {
-  it('shows the operator both groups in the order of the plan, and Über nexdiary at the end', async () => {
+  it('shows the operator both groups in the order of the plan, and About nexdiary at the end', async () => {
     await show('/settings/profile')
-    expect(box.textContent).toContain('Mein Konto')
+    expect(box.textContent).toContain('My account')
     expect(box.textContent).toContain('Server')
     expect(entries()).toEqual([
-      'Profil', 'Sicherheit', 'Darstellung', 'Schreiben', 'KI', 'Benachrichtigungen', 'Verbindungen',
-      'Allgemein', 'Verbindungen', 'Anmeldung', 'Mail', 'Speicher und Sicherung', 'KI-Anbieter', 'Immich', 'Konten', 'Log',
-      'Über nexdiary',
+      'Profile', 'Security', 'Appearance', 'Writing', 'AI', 'Photo reading', 'Notifications', 'Connections',
+      'General', 'Connections', 'Sign-in', 'Mail', 'Storage and backups', 'AI provider', 'Immich', 'Accounts', 'Log',
+      'About nexdiary',
     ])
     expect(box.textContent).toContain('Jule')
-    expect(box.textContent).toContain('Betreiber')
-    expect(current()).toBe('Profil')
-    expect(heading()).toBe('Profil')
+    expect(box.textContent).toContain('Operator')
+    expect(current()).toBe('Profile')
+    expect(heading()).toBe('Profile')
     await hide()
   })
 
-  it('shows a member only their own account and Über nexdiary', async () => {
+  it('shows a member only their own account and About nexdiary', async () => {
     asked.role = 'member'
     await show('/settings/profile')
-    expect(entries()).toEqual(['Profil', 'Sicherheit', 'Darstellung', 'Schreiben', 'KI', 'Benachrichtigungen', 'Verbindungen', 'Über nexdiary'])
+    expect(entries()).toEqual(['Profile', 'Security', 'Appearance', 'Writing', 'AI', 'Photo reading', 'Notifications', 'Connections', 'About nexdiary'])
     await hide()
   })
 
   it('names every area by the kit with nexdiary and its word, and nexdiary own areas by its own words', async () => {
     await show('/settings/connections')
-    expect(heading()).toBe('Verbindungen')
-    expect(box.textContent).toContain('Geräte, andere Apps, API-Schlüssel und KI-Werkzeuge, die mit deinen Einträgen arbeiten.')
+    expect(heading()).toBe('Connections')
+    expect(box.textContent).toContain('Devices, other apps, API keys and AI tools that work with your entries.')
     await hide()
     await show('/settings/ai-provider')
-    expect(heading()).toBe('KI-Anbieter')
+    expect(heading()).toBe('AI provider')
     await hide()
     await show('/settings/writing')
-    expect(heading()).toBe('Schreiben')
+    expect(heading()).toBe('Writing')
     await hide()
   })
 
   it('says under Server › General exactly the cards nexdiary has there, in their order (ui 1.1.3, U-3)', async () => {
     await show('/settings/general')
-    expect(heading()).toBe('Allgemein')
-    expect(box.textContent).toContain('Grenzen, Funktionen für alle Konten, Web Push und eigene Sprachen.')
+    expect(heading()).toBe('General')
+    expect(box.textContent).toContain('Limits, features for every account, Web Push and added languages.')
     await hide()
   })
 
@@ -188,13 +188,14 @@ describe('nothing got lost', () => {
       profile: ['profile', 'sign-out'],
       security: ['SecurityCard'],
       appearance: ['appearance', 'LooksCard', 'PhoneCard', 'LayoutCard', 'JournalCard'],
-      writing: ['GoalCard', 'ValuesCard', 'PromptsCard', 'TemplatesCard', 'FamilyCard'],
+      writing: ['GoalCard', 'PromptsCard', 'TemplatesCard', 'FamilyCard'],
       ai: ['AiAccountSettings'],
+      hermes: ['HermesCard'],
       notifications: ['NotifyWays', 'WhenCard'],
       connections: ['InstallCard', 'OtherApps', 'ImmichCard', 'ConnectionKeys', 'ConnectionTools'],
       // "Web Push", an area of its own before, is a card under General (plan E13).
       general: ['AttachmentsCard', 'PushServerCard', 'LanguagesArea'],
-      // "Andere nex-Apps" and "Schnittstellen" stood under General before (E67).
+      // "Other nex apps" and "Interfaces" stood under General before (E67).
       'server-connections': ['OtherAppsOperator', 'Interfaces'],
       'sign-in': ['SignInArea'],
       mail: ['MailArea'],

@@ -18,7 +18,6 @@ vi.mock('../state/auth', () => ({
 }))
 
 const DATE = '2026-10-06'
-const NOTE_PHOTO = 'b'.repeat(32)
 const DAY_PHOTO = 'c'.repeat(32)
 const NEW_PHOTO = 'd'.repeat(32)
 const ASSET = 'a1a1a1a1-0000-4000-8000-000000000001'
@@ -138,13 +137,13 @@ describe('pictures in the text', () => {
   it('puts a photo of the day in from the dialog and saves the line with the page', async () => {
     photos = [photo(DAY_PHOTO)]
     await show()
-    await act(async () => button('Bild einfügen').click())
-    await act(async () => button('Aus den Fotos dieses Tages').click())
+    await act(async () => button('Insert picture').click())
+    await act(async () => button('From the photos of this day').click())
     expect(document.querySelectorAll('[data-day-photos] button')).toHaveLength(1)
     await act(async () => document.querySelector<HTMLButtonElement>('[data-day-photos] button')!.click())
     await idle()
     expect(box.querySelectorAll('figure.diary-photo-edit img')[0].getAttribute('src')).toBe(`/api/photos/${DAY_PHOTO}`)
-    await act(async () => button('Speichern').click())
+    await act(async () => button('Save').click())
     await idle()
     expect(puts()).toHaveLength(1)
     expect(puts()[0].body?.text).toBe(`![](photo:${DAY_PHOTO})`)
@@ -152,32 +151,19 @@ describe('pictures in the text', () => {
 
   it('offers the photos of the day only when the day has some, and Immich only when it is connected', async () => {
     await show()
-    await act(async () => button('Bild einfügen').click())
-    expect([...document.querySelectorAll('[role=menuitem]')].map((item) => item.textContent?.trim())).toEqual(['Foto aufnehmen', 'Datei hochladen'])
-  })
-
-  it('puts the photo of a note into the text with a tap on it, and says so beside the notes', async () => {
-    photos = [photo(NOTE_PHOTO, { on_note: true })]
-    notes = [{ id: 'n1', date: DATE, text: 'Mit Mia im Park', prompt: null, prompt_id: null, photo_id: NOTE_PHOTO, unreadable: false, created_at: '2026-10-06T15:00:00+00:00', updated_at: null }]
-    await show()
-    expect(box.textContent).toContain('Antippen fügt es in den Text ein.')
-    await act(async () => button('In den Text einfügen').click())
-    await idle()
-    expect(box.querySelectorAll('figure.diary-photo-edit')).toHaveLength(1)
-    await act(async () => button('Speichern').click())
-    await idle()
-    expect(puts()[0].body?.text).toBe(`![](photo:${NOTE_PHOTO})`)
+    await act(async () => button('Insert picture').click())
+    expect([...document.querySelectorAll('[role=menuitem]')].map((item) => item.textContent?.trim())).toEqual(['Take a photo', 'Upload a file'])
   })
 
   it('says nothing about tapping where no note has a photo', async () => {
-    notes = [{ id: 'n1', date: DATE, text: 'Nur Worte', prompt: null, prompt_id: null, photo_id: null, unreadable: false, created_at: '2026-10-06T15:00:00+00:00', updated_at: null }]
+    notes = [{ id: 'n1', date: DATE, text: 'Only Worte', prompt: null, prompt_id: null, photo_id: null, unreadable: false, created_at: '2026-10-06T15:00:00+00:00', updated_at: null }]
     await show()
     expect(box.textContent).not.toContain('Antippen fügt es')
   })
 
   it('uploads a file of the device for this very day and puts it in', async () => {
     await show()
-    const input = [...document.querySelectorAll<HTMLInputElement>('input[type=file]')].find((item) => item.getAttribute('aria-label') === 'Datei hochladen')!
+    const input = [...document.querySelectorAll<HTMLInputElement>('input[type=file]')].find((item) => item.getAttribute('aria-label') === 'Upload a file')!
     const file = new File(['x'], 'foto.jpg', { type: 'image/jpeg' })
     Object.defineProperty(input, 'files', { value: [file], configurable: true })
     await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
@@ -193,8 +179,8 @@ describe('pictures in the text', () => {
   it('takes a photo of the whole collection of Immich for this day, whenever it was shot, and puts it in', async () => {
     immichConnected = true
     await show()
-    await act(async () => button('Bild einfügen').click())
-    await act(async () => button('Aus Immich').click())
+    await act(async () => button('Insert picture').click())
+    await act(async () => button('From Immich').click())
     await idle()
     const tile = document.querySelector<HTMLButtonElement>('[data-immich-tiles] button:has(img)')!
     expect(tile).toBeTruthy()
@@ -212,12 +198,12 @@ describe('pictures in the text', () => {
     photos = [photo(DAY_PHOTO)]
     day = { date: DATE, title: 'Kastanien', text: 'Ein Satz.', tags: [], values: {}, cover: 'illu:baum.abend.herbst', cover_chosen: false, written_by: 'self', words: 2, revision: 0, created_at: '', updated_at: '' }
     await show()
-    await act(async () => button('Titelbild ändern').click())
-    await act(async () => button('Weitere aus Immich').click())
+    await act(async () => button('Change cover').click())
+    await act(async () => button('More from Immich').click())
     await idle()
     await act(async () => document.querySelector<HTMLButtonElement>('[data-immich-tiles] button:has(img)')!.click())
     await idle()
-    await act(async () => button('Speichern').click())
+    await act(async () => button('Save').click())
     await idle()
     expect(puts()[0].body?.cover).toBe(`photo:${NEW_PHOTO}`)
   })
@@ -230,7 +216,7 @@ describe('a draft the morning writing made', () => {
     draft = waiting()
     notes = [{ id: 'n1', date: DATE, text: 'Mit Mia im Park', prompt: null, prompt_id: null, photo_id: null, unreadable: false, created_at: '2026-10-06T15:00:00+00:00', updated_at: null }]
     await show()
-    expect(box.textContent).toContain('Automatisch ausformuliert, wartet auf dich')
+    expect(box.textContent).toContain('Written up automatically, waiting for you')
     expect(box.querySelector('[contenteditable=true]')!.textContent).toBe('Ich war mit Mia im Park.')
     expect(box.querySelector('[data-offer-ai]')).toBeNull()
     expect(box.textContent).not.toContain('Entwurf wiederhergestellt')
@@ -241,7 +227,7 @@ describe('a draft the morning writing made', () => {
   it('becomes the page with "Abnehmen", written with the AI, and the draft is over', async () => {
     draft = waiting()
     await show()
-    await act(async () => button('Abnehmen').click())
+    await act(async () => button('Accept').click())
     await idle()
     expect(puts()).toHaveLength(1)
     expect(puts()[0].body).toMatchObject({ title: 'Kastanien', text: 'Ich war mit Mia im Park.', written_by: 'ai', base_revision: -1 })
@@ -252,20 +238,20 @@ describe('a draft the morning writing made', () => {
   it('is thrown away with "Verwerfen": no page, nothing is saved, the draft is deleted', async () => {
     draft = waiting()
     await show()
-    await act(async () => button('Verwerfen').click())
+    await act(async () => button('Discard').click())
     await idle()
     expect(draft).toBeNull()
     expect(calls.some((call) => call.method === 'DELETE' && call.url === `/api/days/${DATE}/draft`)).toBe(true)
     expect(puts()).toHaveLength(0)
-    expect(box.textContent).not.toContain('Automatisch ausformuliert, wartet auf dich')
-    expect((box.querySelector('textarea[aria-label="Überschrift"]') as HTMLTextAreaElement).value).toBe('')
+    expect(box.textContent).not.toContain('Written up automatically, waiting for you')
+    expect((box.querySelector('textarea[aria-label="Title"]') as HTMLTextAreaElement).value).toBe('')
   })
 
   it('is an ordinary draft once it is the person’s own', async () => {
     draft = { ...waiting(), auto: false }
     await show()
-    expect(box.textContent).toContain('Entwurf')
-    expect(box.textContent).not.toContain('Automatisch ausformuliert, wartet auf dich')
+    expect(box.textContent).toContain('Your draft from 07:00 is back.')
+    expect(box.textContent).not.toContain('Written up automatically, waiting for you')
     expect(document.querySelectorAll('[data-auto-draft]')).toHaveLength(0)
   })
 })

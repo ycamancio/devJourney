@@ -21,7 +21,7 @@ import { EmailPage, InvitePage, SetupPage } from './AuthPages'
 import { AccountsTab } from './settings/AccountsTab'
 
 const me: Me = {
-  id: 1, name: 'jule', display_name: 'Jule', role: 'operator', sign_in: 'password', email: 'jule@example.com', language: 'de',
+  id: 1, name: 'jule', display_name: 'Jule', role: 'operator', sign_in: 'password', email: 'jule@example.com', language: 'en',
   two_factor: true, totp: true, passkeys: 0, two_factor_recovery_left: 8, avatar: null, version: '0.1.0', whats_new_seen: '0.1.0',
   session_stage: 'full', mail: true, mail_links: true,
   profile: { palette: 'salbei', mode: 'light', layout: 'page', quick_start: true, journal: 'blog', timezone: 'Europe/Berlin', timezone_source: 'browser', ai: true },
@@ -127,21 +127,21 @@ describe('the setup', () => {
     answers['GET /api/setup'] = { needs_setup: true, code_required: true, signed_in: false, version: '0.12.0', min_password: 12 }
     answers['POST /api/setup'] = me
     await show(<SetupPage />, '/setup')
-    expect(box.querySelector('h1')!.textContent).toBe('nexdiary einrichten')
+    expect(box.querySelector('h1')!.textContent).toBe('Set up devJourney')
     const labels = [...box.querySelectorAll('label')].map((label) => label.textContent)
-    expect(labels).toEqual(['Einrichtungscode', 'Anzeigename', 'Benutzername', 'E-Mail', 'Passwort', 'Passwort wiederholen', 'Nach neuen Versionen sehen'])
+    expect(labels).toEqual(['Setup code', 'Display name', 'Username', 'Email', 'Password', 'Repeat password', 'Look for new versions'])
     // updates U1: the box is ticked by default.
     expect(box.querySelector<HTMLInputElement>('[data-testid="setup-update-check"] input, input[data-testid="setup-update-check"]')!.checked).toBe(true)
-    await type(field('Einrichtungscode', box), 'code-1')
-    await type(field('Anzeigename', box), 'Jule Müller')
-    expect(field('Benutzername', box)!.value).toBe('jule-mueller')
-    await type(field('E-Mail', box), 'jule@example.com')
-    await type(field('Passwort', box), 'a long enough password')
-    await type(field('Passwort wiederholen', box), 'a long enough password')
+    await type(field('Setup code', box), 'code-1')
+    await type(field('Display name', box), 'Jule Müller')
+    expect(field('Username', box)!.value).toBe('jule-mueller')
+    await type(field('Email', box), 'jule@example.com')
+    await type(field('Password', box), 'a long enough password')
+    await type(field('Repeat password', box), 'a long enough password')
     await submit(box.querySelector('form'))
     expect(calls.find((call) => call.url === '/api/setup' && call.method === 'POST')!.body).toEqual({
       display_name: 'Jule Müller', name: 'jule-mueller', email: 'jule@example.com', password: 'a long enough password',
-      password_confirm: 'a long enough password', code: 'code-1', language: 'de', update_check: true,
+      password_confirm: 'a long enough password', code: 'code-1', language: 'en', update_check: true,
     })
     expect(auth.setMe).toHaveBeenCalledWith(me)
   })
@@ -151,10 +151,10 @@ describe('the setup', () => {
     answers['GET /api/setup'] = { needs_setup: true, code_required: true, signed_in: false, version: '0.12.0', min_password: 12 }
     answers['POST /api/setup'] = me
     await show(<SetupPage />, '/setup')
-    await type(field('Einrichtungscode', box), 'code-1')
-    await type(field('Anzeigename', box), 'Jule Müller')
-    await type(field('Passwort', box), 'a long enough password')
-    await type(field('Passwort wiederholen', box), 'a long enough password')
+    await type(field('Setup code', box), 'code-1')
+    await type(field('Display name', box), 'Jule Müller')
+    await type(field('Password', box), 'a long enough password')
+    await type(field('Repeat password', box), 'a long enough password')
     const tick = box.querySelector<HTMLInputElement>('[data-testid="setup-update-check"] input, input[data-testid="setup-update-check"]')!
     await act(async () => tick.click())
     expect(tick.checked).toBe(false)
@@ -169,11 +169,11 @@ describe('the invitation', () => {
     answers['GET /api/invite/key-1'] = { min_password: 12, signed_in_as: null, display_name: 'Kim', name: 'kim', email: 'kim@example.com' }
     answers['POST /api/invite/key-1'] = me
     await show(<InvitePage />, '/invite/key-1', '/invite/:token')
-    expect(field('Anzeigename', box)!.value).toBe('Kim')
-    expect(field('Benutzername', box)!.value).toBe('kim')
-    expect(field('E-Mail', box)!.value).toBe('kim@example.com')
-    await type(field('Passwort', box), 'a long enough password')
-    await type(field('Passwort wiederholen', box), 'a long enough password')
+    expect(field('Display name', box)!.value).toBe('Kim')
+    expect(field('Username', box)!.value).toBe('kim')
+    expect(field('Email', box)!.value).toBe('kim@example.com')
+    await type(field('Password', box), 'a long enough password')
+    await type(field('Repeat password', box), 'a long enough password')
     await submit(box.querySelector('form'))
     expect(calls.find((call) => call.method === 'POST')!.body).toEqual({
       display_name: 'Kim', name: 'kim', email: 'kim@example.com', password: 'a long enough password', password_confirm: 'a long enough password',
@@ -191,7 +191,7 @@ describe('the invitation', () => {
       ),
     )
     await show(<InvitePage />, '/invite/key-2', '/invite/:token')
-    expect(box.querySelector('h1')!.textContent).toBe('Einladung abgelaufen')
+    expect(box.querySelector('h1')!.textContent).toBe('Invitation expired')
   })
 })
 
@@ -203,9 +203,9 @@ describe('the page of an address link', () => {
     await show(<EmailPage />, `/email/${token}`, '/email/:token')
     expect(box.textContent).toContain('neu@example.com')
     expect(calls.some((call) => call.method === 'POST')).toBe(false)
-    await click(button('Bestätigen', box))
+    await click(button('Confirm', box))
     expect(calls.some((call) => call.method === 'POST' && call.url === `/api/email/${token}`)).toBe(true)
-    expect(box.textContent).toContain('Die Adresse ist bestätigt.')
+    expect(box.textContent).toContain('The address is confirmed.')
   })
 })
 
@@ -213,8 +213,8 @@ describe('the profile', () => {
   it('saves the display name alone without a question', async () => {
     answers['PUT /api/me/profile'] = { ...me, display_name: 'Julia' }
     await show(<AccountArea part="profile" />, '/settings/profile')
-    await type(field('Anzeigename', box), 'Julia')
-    await click(button('Speichern', box))
+    await type(field('Display name', box), 'Julia')
+    await click(button('Save', box))
     expect(calls.find((call) => call.url === '/api/me/profile')!.body).toEqual({ display_name: 'Julia' })
     expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
@@ -222,26 +222,26 @@ describe('the profile', () => {
   it('asks once for the password when the username and the address change, and sends both with it', async () => {
     answers['PUT /api/me/profile'] = { ...me, name: 'julia', pending_email: 'julia@example.com' }
     await show(<AccountArea part="profile" />, '/settings/profile')
-    await type(field('Benutzername', box), 'julia')
-    await type(field('E-Mail', box), 'julia@example.com')
-    await click(button('Speichern', box))
+    await type(field('Username', box), 'julia')
+    await type(field('Email', box), 'julia@example.com')
+    await click(button('Save', box))
     expect(calls.some((call) => call.url === '/api/me/profile')).toBe(false)
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!
-    expect(dialog.textContent).toContain('Bestätige mit deinem Passwort.')
-    await type(field('Aktuelles Passwort', dialog), 'the own password')
+    expect(dialog.textContent).toContain('Confirm with your password.')
+    await type(field('Current password', dialog), 'the own password')
     await submit(dialog.querySelector('form'))
     expect(calls.filter((call) => call.url === '/api/me/profile')).toHaveLength(1)
     expect(calls.find((call) => call.url === '/api/me/profile')!.body).toEqual({ display_name: 'Jule', name: 'julia', email: 'julia@example.com', password: 'the own password' })
-    expect(box.textContent).toContain('Ein Link zum Bestätigen ist an julia@example.com unterwegs.')
+    expect(box.textContent).toContain('A link to confirm is on its way to julia@example.com.')
   })
 
   it('takes an address away only with the password', async () => {
     answers['PUT /api/me/profile'] = { ...me, email: '' }
     await show(<AccountArea part="profile" />, '/settings/profile')
-    await type(field('E-Mail', box), '')
-    await click(button('Speichern', box))
+    await type(field('Email', box), '')
+    await click(button('Save', box))
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!
-    await type(field('Aktuelles Passwort', dialog), 'the own password')
+    await type(field('Current password', dialog), 'the own password')
     await submit(dialog.querySelector('form'))
     expect(calls.find((call) => call.url === '/api/me/profile')!.body).toEqual({ display_name: 'Jule', email: '', password: 'the own password' })
   })
@@ -253,15 +253,15 @@ describe('the profile', () => {
     answers['DELETE /api/oidc/me/address'] = 204
     answers['GET /api/auth/me'] = me
     await show(<AccountArea part="profile" />, '/settings/profile')
-    expect(box.querySelector('[data-testid="email-pending"]')!.textContent).toContain('Wartet auf Bestätigung: neu@example.com')
-    expect(box.textContent).toContain('Der alte Benutzername bleibt für dich reserviert.')
-    expect(box.querySelector('[data-testid="mail-offer"]')!.textContent).toContain('Adresse von Pocket ID übernehmen?')
-    expect(box.querySelector('[data-testid="profile-role"]')!.textContent).toBe('Rolle: Betreiber')
-    await click(button('Link nochmal schicken', box))
+    expect(box.querySelector('[data-testid="email-pending"]')!.textContent).toContain('Waiting for confirmation: neu@example.com')
+    expect(box.textContent).toContain('The old username stays reserved for you. You sign in with the new one only.')
+    expect(box.querySelector('[data-testid="mail-offer"]')!.textContent).toContain('Use the address from Pocket ID?')
+    expect(box.querySelector('[data-testid="profile-role"]')!.textContent).toBe('Role: Operator')
+    await click(button('Send the link again', box))
     expect(calls.some((call) => call.method === 'POST' && call.url === '/api/me/email/resend')).toBe(true)
-    await click(button('Zurücknehmen', box))
+    await click(button('Withdraw', box))
     expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/me/email/pending')).toBe(true)
-    await click(button('Nein, danke', box))
+    await click(button('No, thanks', box))
     expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/oidc/me/address')).toBe(true)
   })
 })
@@ -283,32 +283,32 @@ describe("the operator's list", () => {
   it('shows a row per account with "Manage", no table and no menu, and the open invitations, expired ones too', async () => {
     await show(<AccountsTab />, '/settings/accounts')
     expect(box.querySelector('table')).toBeNull()
-    expect(box.querySelector('[data-testid="account-list"]')!.textContent).toContain('2 Konten')
+    expect(box.querySelector('[data-testid="account-list"]')!.textContent).toContain('2 accounts')
     expect(box.querySelector('[data-testid="account-row-kim"]')!.textContent).toContain('kim · kim@example.com')
     expect(box.querySelectorAll('[data-testid="account-manage"]')).toHaveLength(2)
     const invites = [...box.querySelectorAll('[data-testid="invite-row"]')].map((row) => row.textContent)
     expect(invites[0]).toContain('Alex')
-    expect(invites[1]).toContain('Abgelaufen')
+    expect(invites[1]).toContain('Expired')
   })
 
   it('saves "AI allowed" and "Immich allowed" at once in "Rights", on the own account too', async () => {
     answers['PUT /api/accounts/2/permissions'] = { ai_allowed: true, immich_allowed: true }
     answers['PUT /api/accounts/1/permissions'] = { ai_allowed: false, immich_allowed: true }
     await show(<AccountsTab />, '/settings/accounts')
-    await click(button('Kim verwalten', box))
+    await click(button('Manage Kim', box))
     const rights = document.querySelector<HTMLElement>('[data-testid="manage-rights"]')!
-    expect(rights.textContent).toContain('KI erlaubt')
+    expect(rights.textContent).toContain('AI allowed')
     const immich = document.querySelector<HTMLInputElement>('[data-testid="manage-account.rightImmich"]')!
     expect(immich.checked).toBe(false)
     await click(immich)
     expect(calls.find((call) => call.url === '/api/accounts/2/permissions')!.body).toEqual({ immich_allowed: true })
     expect(document.querySelector('[data-testid="manage-confirm"]')).toBeNull()
-    await click(button('Schließen'))
-    await click(button('Jule verwalten', box))
+    await click(button('Close'))
+    await click(button('Manage Jule', box))
     const dialog = document.querySelector<HTMLElement>('[data-testid="manage-dialog"]')!
     // On the own account: the boxes, but nothing of what belongs in the profile, and neither signing out nor unlinking.
-    expect(button('Konto löschen', dialog)).toBeUndefined()
-    expect(button('Überall abmelden', dialog)).toBeUndefined()
+    expect(button('Delete account', dialog)).toBeUndefined()
+    expect(button('Sign out everywhere', dialog)).toBeUndefined()
     await click(document.querySelector<HTMLInputElement>('[data-testid="manage-account.rightAi"]'))
     expect(calls.find((call) => call.url === '/api/accounts/1/permissions')!.body).toEqual({ ai_allowed: false })
   })
@@ -317,15 +317,15 @@ describe("the operator's list", () => {
     answers['GET /api/accounts/2/remove-counts'] = { pages: 120, photos: 1 }
     answers['DELETE /api/accounts/2'] = 204
     await show(<AccountsTab />, '/settings/accounts')
-    await click(button('Kim verwalten', box))
-    await click(button('Konto löschen'))
+    await click(button('Manage Kim', box))
+    await click(button('Delete account'))
     const dialog = document.querySelector<HTMLElement>('[data-testid="manage-confirm"]')!
-    expect(dialog.textContent).toContain('Das Konto von Kim wird gelöscht.')
-    expect(dialog.querySelector('[data-testid="remove-counts"]')!.textContent).toBe('Damit gehen 120 Tagebuchseiten und 1 Foto verloren.')
+    expect(dialog.textContent).toContain('The account of Kim will be deleted.')
+    expect(dialog.querySelector('[data-testid="remove-counts"]')!.textContent).toBe('120 diary pages and 1 photo go with it.')
     // Since konten 1.1.0 a deleted account comes back within 30 days: the question says so, not "for good".
-    expect(dialog.textContent).toContain('30 Tage lang kannst du es zurückholen.')
-    expect(dialog.textContent).not.toContain('Das lässt sich nicht rückgängig machen.')
-    await type(field('Aktuelles Passwort', dialog), 'the own password')
+    expect(dialog.textContent).toContain('You can restore it for 30 days.')
+    expect(dialog.textContent).not.toContain('This cannot be undone.')
+    await type(field('Current password', dialog), 'the own password')
     await submit(dialog.querySelector('form'))
     expect(calls.find((call) => call.method === 'DELETE' && call.url === '/api/accounts/2')!.body).toEqual({ current_password: 'the own password' })
   })
@@ -333,8 +333,8 @@ describe("the operator's list", () => {
   it('signs another account out everywhere after a question without the password', async () => {
     answers['POST /api/accounts/2/sign-out'] = 204
     await show(<AccountsTab />, '/settings/accounts')
-    await click(button('Kim verwalten', box))
-    await click(button('Überall abmelden'))
+    await click(button('Manage Kim', box))
+    await click(button('Sign out everywhere'))
     const dialog = document.querySelector<HTMLElement>('[data-testid="manage-confirm"]')!
     expect(dialog.querySelector('input[type="password"]')).toBeNull()
     await submit(dialog.querySelector('form'))
@@ -344,16 +344,16 @@ describe("the operator's list", () => {
   it('invites with the address, the display name and how long it holds (7 days to start), and shows the link', async () => {
     answers['POST /api/invites'] = { id: 7, email: 'neu@example.com', display_name: 'Neu', by: 'jule', created_at: '2026-11-25T10:00:00Z', expires_at: '2026-12-02T10:00:00Z', expired: false, link: 'https://diary.example.com/invite/abc', sent: true }
     await show(<AccountsTab />, '/settings/accounts')
-    await click(button('Einladen', box))
+    await click(button('Invite', box))
     const dialog = document.querySelector<HTMLElement>('[data-testid="invite-dialog"]')!
-    expect((field('Gültig', dialog) as unknown as HTMLSelectElement).value).toBe('7')
-    expect(field('Per Mail senden', dialog)).toBeNull()
-    await type(field('E-Mail', dialog), 'neu@example.com')
-    expect(field('Per Mail senden', dialog)!.checked).toBe(true)
-    await type(field('Anzeigename', dialog), 'Neu')
+    expect((field('Valid for', dialog) as unknown as HTMLSelectElement).value).toBe('7')
+    expect(field('Send by mail', dialog)).toBeNull()
+    await type(field('Email', dialog), 'neu@example.com')
+    expect(field('Send by mail', dialog)!.checked).toBe(true)
+    await type(field('Display name', dialog), 'Neu')
     await submit(dialog.querySelector('form'))
     expect(calls.find((call) => call.method === 'POST' && call.url === '/api/invites')!.body).toEqual({ email: 'neu@example.com', display_name: 'Neu', days: 7, send: true })
-    expect(dialog.textContent).toContain('Die Einladung ist an neu@example.com unterwegs.')
+    expect(dialog.textContent).toContain('The invitation is on its way to neu@example.com.')
     expect(dialog.querySelector<HTMLInputElement>('input[readonly]')!.value).toBe('https://diary.example.com/invite/abc')
   })
 
@@ -361,9 +361,9 @@ describe("the operator's list", () => {
     answers['DELETE /api/invites/6'] = 204
     await show(<AccountsTab />, '/settings/accounts')
     const rows = [...box.querySelectorAll<HTMLElement>('[data-testid="invite-row"]')]
-    await click(button('Zurücknehmen', rows[1]))
+    await click(button('Withdraw', rows[1]))
     const dialog = document.querySelector<HTMLElement>('[data-testid="invite-withdraw"]')!
-    expect(dialog.textContent).toContain('Der Link dieser Einladung gilt danach nicht mehr.')
+    expect(dialog.textContent).toContain('The link of this invitation then no longer works.')
     expect(dialog.querySelector('input[type="password"]')).toBeNull()
     await submit(dialog.querySelector('form'))
     expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/invites/6')).toBe(true)
@@ -383,9 +383,9 @@ describe('the dialog "Session expired"', () => {
     answers['GET /api/auth/me'] = me
     await show(<SessionDialog />, '/tagebuch')
     const dialog = document.querySelector<HTMLElement>('[data-testid="session-expired"]')!
-    expect(dialog.textContent).toContain('Sitzung abgelaufen')
-    expect(dialog.textContent).toContain('Was du auf dieser Seite geschrieben hast, bleibt erhalten.')
-    await type(field('Passwort', dialog), 'the own password')
+    expect(dialog.textContent).toContain('Session expired')
+    expect(dialog.textContent).toContain('Sign in again. What you wrote on this page is kept.')
+    await type(field('Password', dialog), 'the own password')
     await submit(dialog.querySelector('form'))
     expect(calls.find((call) => call.url === '/api/auth/login')!.body).toEqual({ name: 'jule', password: 'the own password', remember: true })
     await type(field('Code', dialog), '123456')

@@ -1,5 +1,5 @@
 /**
- * The dialog of a voice recording: start, the time running, stop, the name ready ("Sprachaufnahme HH:MM"), "Behalten"
+ * The dialog of a voice recording: start, the time running, stop, the name ready ("Voice recording HH:MM"), "Keep"
  * uploads it as audio to the day; it stops by itself after 30 minutes and says so; without https or without the
  * microphone allowed it says what to do instead of failing.
  */
@@ -117,8 +117,8 @@ const button = (label: string) => [...document.querySelectorAll<HTMLButtonElemen
 it('records, stops by itself after 30 minutes, and keeps the recording under its name', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   await show()
-  expect(document.body.textContent).toContain('Beim ersten Mal fragt der Browser, ob nexdiary das Mikrofon nutzen darf. Höchstens 30 Minuten.')
-  await act(async () => button('Aufnahme starten')!.click())
+  expect(document.body.textContent).toContain('The first time, the browser asks whether devJourney may use the microphone. At most 30 minutes.')
+  await act(async () => button('Start recording')!.click())
   await until(() => state() === 'on', 'the recording')
   now += 12 * 60 * 1000 + 5000
   await act(async () => vi.advanceTimersByTime(150))
@@ -127,18 +127,18 @@ it('records, stops by itself after 30 minutes, and keeps the recording under its
   now += 18 * 60 * 1000
   await act(async () => vi.advanceTimersByTime(150))
   await until(() => state() === 'done', 'the stop')
-  expect(document.querySelector('[data-record-limit]')!.textContent).toBe('Nach 30 Minuten hat die Aufnahme von selbst aufgehört.')
+  expect(document.querySelector('[data-record-limit]')!.textContent).toBe('After 30 minutes the recording stopped by itself.')
   expect(document.querySelector('[data-record-time]')!.textContent).toBe('30:00')
   const name = document.querySelector<HTMLInputElement>('[data-recorder] input')!
-  expect(name.value).toBe('Sprachaufnahme 19:07')
-  await act(async () => button('Behalten')!.click())
+  expect(name.value).toBe('Voice recording 19:07')
+  await act(async () => button('Keep')!.click())
   const sent = await until(() => FakeXhr.all[0], 'the upload')
   const query = new URL(sent.url, 'http://x').searchParams
   expect(query.get('kind')).toBe('audio')
-  expect(query.get('name')).toBe('Sprachaufnahme 19:07')
+  expect(query.get('name')).toBe('Voice recording 19:07')
   expect(query.get('date')).toBe('2026-10-30')
   sent.status = 201
-  sent.responseText = JSON.stringify({ id: 'a'.repeat(32), kind: 'audio', name: 'Sprachaufnahme 19:07', date: '2026-10-30' })
+  sent.responseText = JSON.stringify({ id: 'a'.repeat(32), kind: 'audio', name: 'Voice recording 19:07', date: '2026-10-30' })
   await act(async () => sent.onload?.())
   expect(added.map((item) => item.id)).toEqual(['a'.repeat(32)])
   expect(closed).toBe(1)
@@ -146,11 +146,11 @@ it('records, stops by itself after 30 minutes, and keeps the recording under its
 
 it('throws a recording away on "Verwerfen" and begins anew', async () => {
   await show()
-  await act(async () => button('Aufnahme starten')!.click())
+  await act(async () => button('Start recording')!.click())
   await until(() => state() === 'on', 'the recording')
-  await act(async () => button('Aufnahme beenden')!.click())
+  await act(async () => button('Stop recording')!.click())
   await until(() => state() === 'done', 'the stop')
-  await act(async () => button('Verwerfen')!.click())
+  await act(async () => button('Discard')!.click())
   expect(state()).toBe('ready')
   expect(FakeXhr.all).toHaveLength(0)
   expect(added).toEqual([])
@@ -160,22 +160,22 @@ it('says what to do without https, instead of a button that fails', async () => 
   Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true })
   await show()
   expect(document.querySelector('[data-record-blocked]')!.getAttribute('data-record-blocked')).toBe('insecure')
-  expect(document.body.textContent).toContain('Aufnehmen geht nur, wenn nexdiary über https läuft.')
-  expect(button('Aufnahme starten')).toBeUndefined()
+  expect(document.body.textContent).toContain('Recording works only when devJourney runs on https. Ask your operator, or choose a finished recording as a file.')
+  expect(button('Start recording')).toBeUndefined()
 })
 
 it('says what to do when the microphone is not allowed, or there is none', async () => {
   microphone = async () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
   await show()
-  await act(async () => button('Aufnahme starten')!.click())
+  await act(async () => button('Start recording')!.click())
   await until(() => document.querySelector('[data-record-blocked]'), 'the hint')
-  expect(document.querySelector('[data-record-blocked]')!.textContent).toContain('nexdiary darf das Mikrofon nicht nutzen.')
+  expect(document.querySelector('[data-record-blocked]')!.textContent).toContain(`devJourney may not use the microphone. Allow it for this site in the browser's settings and open the recording again.`)
   act(() => root.unmount())
   microphone = async () => Promise.reject(Object.assign(new Error('no'), { name: 'NotFoundError' }))
   await show()
-  await act(async () => button('Aufnahme starten')!.click())
+  await act(async () => button('Start recording')!.click())
   await until(() => document.querySelector('[data-record-blocked]'), 'the hint')
-  expect(document.querySelector('[data-record-blocked]')!.textContent).toContain('Kein Mikrofon gefunden.')
+  expect(document.querySelector('[data-record-blocked]')!.textContent).toContain('No microphone found. Plug one in or choose a finished recording as a file.')
 })
 
 it('says it when the browser cannot record at all', async () => {
@@ -192,7 +192,7 @@ it('frees the microphone when the dialog is closed while the browser still asks'
       grant = resolve
     })
   await show()
-  await act(async () => button('Aufnahme starten')!.click())
+  await act(async () => button('Start recording')!.click())
   expect(state()).toBe('starting')
   act(() => root.unmount())
   await act(async () => grant({ getTracks: () => [{ stop }] } as unknown as MediaStream))

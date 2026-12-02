@@ -1,7 +1,7 @@
 // Vorlage nexmcp 1.1.4
 // @vitest-environment jsdom
 /**
- * The parts of the module in the app: "Rechte je Werkzeug", "Wartende Rückfragen", the page of one request, the row in
+ * The parts of the module in the app: "Rights per tool", "Waiting requests", the page of one request, the row in
  * the bell, the consent page "Programm verbinden" and the operator's settings, built from the ui kit, the module's
  * words in German, English and French. What each part shows and what it sends: the rights of every tool at once, a
  * dangerous request only with `confirm` after a second question, the consent with level, areas and extras, then on to
@@ -35,7 +35,7 @@ const BASE = '/api/connections/mcp'
 const OAUTH = '/api/oauth'
 const LEVELS = ['read', 'write']
 const EXTRA = 'entries'
-const WORDS: McpWords = { tools: { read_note: 'Notiz lesen', write_note: 'Notiz schreiben' }, extras: { [EXTRA]: 'Einträge lesen' } }
+const WORDS: McpWords = { tools: { read_note: 'Notiz lesen', write_note: 'Notiz schreiben' }, extras: { [EXTRA]: 'Read entries' } }
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -125,7 +125,7 @@ const request: McpRequest = async <T,>(path: string, init: { method?: string; bo
   throw new Error(`unexpected ${method} ${path}`)
 }
 
-function show(node: ReactNode, language = 'de'): void {
+function show(node: ReactNode, language = 'en'): void {
   act(() => root.render(<NexuiLanguage language={language}>{node}</NexuiLanguage>))
 }
 
@@ -142,7 +142,7 @@ const find = <T extends Element = HTMLElement>(selector: string) => document.que
 const all = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector))
 const byTestId = (testId: string) => find<HTMLButtonElement>(`[data-testid="${testId}"]`)
 const posts = () => calls.filter((call) => call.method !== 'GET')
-/** A row of the list "Rechte je Werkzeug" (since 1.1.2 a list of rows, no table). */
+/** A row of the list "Rights per tool" (since 1.1.2 a list of rows, no table). */
 const rightRow = (tool: string) => find(`[data-testid="tool-rights-table"] [data-tool="${tool}"]`)!
 const SEARCH = '?client_id=c1&redirect_uri=http%3A%2F%2F127.0.0.1%3A3334%2Fcallback&response_type=code&code_challenge=x1&code_challenge_method=S256&state=s1&resource=https%3A%2F%2Fnotes.example.com%2Fapi%2Fmcp'
 
@@ -204,21 +204,21 @@ describe('the words of the module', () => {
   })
 })
 
-describe('Rechte je Werkzeug', () => {
+describe('Rights per tool', () => {
   it('opens with a small secondary button and lists every tool but request_status, in the app\'s words', async () => {
     show(<ToolRights request={request} keyId={3} base={BASE} words={WORDS} />)
     const open = byTestId('tool-rights')!
-    expect([open.dataset.kind, open.dataset.size, open.dataset.icon, open.textContent]).toEqual(['secondary', 'sm', 'SlidersHorizontal', 'Rechte je Werkzeug'])
+    expect([open.dataset.kind, open.dataset.size, open.dataset.icon, open.textContent]).toEqual(['secondary', 'sm', 'SlidersHorizontal', 'Rights per tool'])
     click(open)
     await settle()
-    expect(find('[data-testid="tool-rights-dialog"]')!.textContent).toContain('Rechte für „Notebook“')
+    expect(find('[data-testid="tool-rights-dialog"]')!.textContent).toContain('Rights for “Notebook”')
     expect(find('[data-testid="tool-rights-dialog"] [data-part="table"]')).toBeNull()
     expect(find('[data-testid="tool-rights-search"]')).toBeNull()
     const rows = all('[data-testid="tool-rights-table"] [data-testid="tool-right-row"]')
     expect(rows.map((row) => row.dataset.tool)).toEqual(['read_note', 'write_note', 'delete_note', 'list_accounts'])
     expect(rightRow('read_note').textContent).toContain('Notiz lesen')
-    expect(rightRow('write_note').textContent).toContain('Ändern')
-    expect(rightRow('list_accounts').textContent).toContain('Verwaltung')
+    expect(rightRow('write_note').textContent).toContain('Change')
+    expect(rightRow('list_accounts').textContent).toContain('Administration')
   })
 
   it('greys out a tool out of reach, with the reason, and offers no "Fragen" for a tool that only looks', async () => {
@@ -227,8 +227,8 @@ describe('Rechte je Werkzeug', () => {
     await settle()
     const blocked = rightRow('delete_note')
     expect(blocked.dataset.disabled).toBe('true')
-    expect(blocked.textContent).toContain('Vom Betreiber gesperrt.')
-    expect(rightRow('list_accounts').textContent).toContain('Nur für Betreiber.')
+    expect(blocked.textContent).toContain('Blocked by the operator.')
+    expect(rightRow('list_accounts').textContent).toContain('Only for operators.')
     for (const radio of Array.from(blocked.querySelectorAll<HTMLButtonElement>('[role="radio"]'))) expect(radio.disabled).toBe(true)
     const open = rightRow('write_note')
     expect(open.dataset.disabled).toBe('false')
@@ -248,7 +248,7 @@ describe('Rechte je Werkzeug', () => {
     expect(find('[data-testid="tool-rights-saved"]')).toBeNull()
     click(rightRow('write_note').querySelector('[data-value="ask"]'))
     await settle()
-    expect(find('[data-testid="tool-rights-saved"]')!.textContent).toBe('Gespeichert.')
+    expect(find('[data-testid="tool-rights-saved"]')!.textContent).toBe('Saved.')
     click(rightRow('read_note').querySelector('[data-value="deny"]'))
     await settle()
     expect(posts()).toEqual([
@@ -257,7 +257,7 @@ describe('Rechte je Werkzeug', () => {
     ])
     expect(rightRow('read_note').querySelector<HTMLElement>('[data-value="deny"]')!.getAttribute('aria-checked')).toBe('true')
     const close = byTestId('tool-rights-close')!
-    expect([close.dataset.kind, close.dataset.icon, close.textContent]).toEqual(['secondary', 'X', 'Schließen'])
+    expect([close.dataset.kind, close.dataset.icon, close.textContent]).toEqual(['secondary', 'X', 'Close'])
     click(close)
     expect(find('[data-testid="tool-rights-dialog"]')).toBeNull()
   })
@@ -269,7 +269,7 @@ describe('Rechte je Werkzeug', () => {
     refuse = { code: 'key_unknown' }
     click(rightRow('write_note').querySelector('[data-value="deny"]'))
     await settle()
-    expect(find('[data-testid="tool-rights-problem"]')!.textContent).toBe('Diesen Zugang gibt es nicht mehr.')
+    expect(find('[data-testid="tool-rights-problem"]')!.textContent).toBe('This access no longer exists.')
     expect(find('[data-testid="tool-rights-saved"]')).toBeNull()
     expect(rightRow('write_note').querySelector<HTMLElement>('[data-value="allow"]')!.getAttribute('aria-checked')).toBe('true')
   })
@@ -294,7 +294,7 @@ describe('Rechte je Werkzeug', () => {
   })
 })
 
-describe('Wartende Rückfragen', () => {
+describe('Waiting requests', () => {
   it('lists what waits; a plain one is allowed in the row without confirm, a dangerous one only on its page', async () => {
     show(<PendingRequests request={request} base={BASE} words={WORDS} viewHref={(entry) => `/settings/connections/requests/${entry.id}`} />)
     await settle()
@@ -339,7 +339,7 @@ describe('Wartende Rückfragen', () => {
     click(all('[data-testid="request-decline"]')[0])
     await settle()
     expect(posts().map((call) => call.path)).toEqual([`${BASE}/requests/2/decline`, `${BASE}/requests/1/decline`])
-    expect(find('[data-testid="pending-requests-none"]')!.textContent).toBe('Nichts wartet.')
+    expect(find('[data-testid="pending-requests-none"]')!.textContent).toBe('Nothing is waiting.')
   })
 })
 
@@ -348,11 +348,11 @@ describe('the page of one request', () => {
     show(<RequestPage request={request} id={1} base={BASE} words={WORDS} />)
     await settle()
     const page = find('[data-testid="request-page"]')!
-    expect(page.textContent).toContain('Rückfrage von „Notebook“')
+    expect(page.textContent).toContain('Request from “Notebook”')
     expect(page.textContent).toContain('Notiz schreiben')
-    expect(find('[data-testid="request-status"]')!.textContent).toBe('Wartet')
+    expect(find('[data-testid="request-status"]')!.textContent).toBe('Waiting')
     // E65 (1.1.3): the one form of a moment.
-    expect(find('[data-testid="request-fact-created"]')!.textContent).toMatch(/(\d\d\.\d\d\.\d{4}|heute|gestern), \d\d:\d\d$/)
+    expect(find('[data-testid="request-fact-created"]')!.textContent).toMatch(/(\d\d\/\d\d\/\d{4}|today|yesterday), \d\d:\d\d$/)
     show(<RequestPage key="en" request={request} id={1} base={BASE} words={WORDS} language="en" />, 'en')
     await settle()
     expect(find('[data-testid="request-fact-created"]')!.textContent).toMatch(/(\d\d\/\d\d\/\d{4}|today|yesterday), \d\d:\d\d$/)
@@ -367,7 +367,7 @@ describe('the page of one request', () => {
     click(approve)
     await settle()
     expect(posts()).toEqual([{ path: `${BASE}/requests/1/approve`, method: 'POST', body: undefined }])
-    expect(find('[data-testid="request-status"]')!.textContent).toBe('Ausgeführt')
+    expect(find('[data-testid="request-status"]')!.textContent).toBe('Done')
     expect(byTestId('request-approve')).toBeNull()
   })
 
@@ -379,10 +379,10 @@ describe('the page of one request', () => {
     await settle()
     expect(posts()).toEqual([])
     const dialog = find('[data-testid="request-confirm-dialog"]')!
-    expect(dialog.textContent).toContain('wirklich erlauben?')
+    expect(dialog.textContent).toContain('Really allow')
     const yes = find<HTMLElement>('[data-testid="request-confirm-dialog"] button[type="submit"]')!
-    expect([yes.dataset.kind, yes.dataset.icon, yes.textContent]).toEqual(['danger', 'Check', 'Ja, wirklich erlauben'])
-    click(Array.from(dialog.querySelectorAll('button')).find((found) => found.textContent === 'Abbrechen'))
+    expect([yes.dataset.kind, yes.dataset.icon, yes.textContent]).toEqual(['danger', 'Check', 'Yes, really allow'])
+    click(Array.from(dialog.querySelectorAll('button')).find((found) => found.textContent === 'Cancel'))
     await settle()
     expect(posts()).toEqual([])
     click(byTestId('request-approve'))
@@ -397,7 +397,7 @@ describe('the page of one request', () => {
     refuse = { code: 'request_decided' }
     click(byTestId('request-decline'))
     await settle()
-    expect(find('[data-testid="request-problem"]')!.textContent).toBe('Diese Rückfrage ist schon entschieden.')
+    expect(find('[data-testid="request-problem"]')!.textContent).toBe('This request was decided already.')
     click(byTestId('request-decline'))
     await settle()
     expect(posts().at(-1)).toEqual({ path: `${BASE}/requests/1/decline`, method: 'POST', body: undefined })
@@ -435,12 +435,12 @@ describe('Programm verbinden', () => {
     await settle()
     expect(calls[0]!.path).toBe(`${OAUTH}/authorize${SEARCH}`)
     const page = find('[data-testid="mcp-consent"]')!
-    expect(page.textContent).toContain('Notebook möchte nexapp nutzen')
+    expect(page.textContent).toContain('Notebook wants to use nexapp')
     expect(find('[data-testid="consent-host"]')!.textContent).toBe('127.0.0.1:3334')
     // M-6: where it goes back to stands once, in the line under the title.
     expect(page.textContent!.split('127.0.0.1:3334')).toHaveLength(2)
     expect(find('[data-testid="consent-return-to"]')).toBeNull()
-    expect([byTestId('consent-areas-all')!.textContent, byTestId('consent-areas-some')!.textContent]).toEqual(['Alle Bereiche, auch spätere', 'Nur diese Bereiche'])
+    expect([byTestId('consent-areas-all')!.textContent, byTestId('consent-areas-some')!.textContent]).toEqual(['All areas, including later ones', 'Only these areas'])
     expect(find(`[data-testid="consent-level-${LEVELS[0]}"]`)!.getAttribute('aria-checked')).toBe('true')
     for (const extra of all('[data-testid^="consent-extra-"]')) expect((extra as HTMLInputElement).checked).toBe(false)
     if (EXTRA) expect(page.textContent).toContain(WORDS.extras![EXTRA])
@@ -449,10 +449,10 @@ describe('Programm verbinden', () => {
 
   it('sends allow, the level, the chosen areas and extras with the values of the address, and goes on', async () => {
     const went: string[] = []
-    show(<ConsentPage request={request} oauthBase={OAUTH} search={SEARCH} areaWord="Ordner" navigate={(url) => went.push(url)} />)
+    show(<ConsentPage request={request} oauthBase={OAUTH} search={SEARCH} areaWord="folders" navigate={(url) => went.push(url)} />)
     await settle()
-    expect(find('[data-testid="consent-areas"]')!.textContent).toContain('Ordner')
-    expect([byTestId('consent-areas-all')!.textContent, byTestId('consent-areas-some')!.textContent]).toEqual(['Alle Ordner, auch spätere', 'Nur diese Ordner'])
+    expect(find('[data-testid="consent-areas"]')!.textContent).toContain('folders')
+    expect([byTestId('consent-areas-all')!.textContent, byTestId('consent-areas-some')!.textContent]).toEqual(['All folders, including later ones', 'Only these folders'])
     click(find(`[data-testid="consent-level-${LEVELS.at(-1)}"]`))
     click(byTestId('consent-areas-some'))
     expect(byTestId('consent-allow')!.disabled).toBe(true)
@@ -507,7 +507,7 @@ describe('Programm verbinden', () => {
     consent.ai_allowed = false
     show(<ConsentPage request={request} oauthBase={OAUTH} search={SEARCH} navigate={() => undefined} />)
     await settle()
-    expect(find('[data-testid="consent-ai-off"]')!.textContent).toContain('Der Betreiber erlaubt deinem Konto keine KI.')
+    expect(find('[data-testid="consent-ai-off"]')!.textContent).toContain('The operator does not let your account use AI.')
     expect(byTestId('consent-allow')).toBeNull()
     expect(byTestId('consent-refuse')).not.toBeNull()
   })
@@ -516,14 +516,14 @@ describe('Programm verbinden', () => {
     refuseGet = { code: 'redirect_invalid' }
     show(<ConsentPage request={request} oauthBase={OAUTH} search={SEARCH} navigate={() => undefined} />)
     await settle()
-    expect(find('[data-testid="consent-problem"]')!.textContent).toBe('Die Rücksprungadresse gehört nicht zu diesem Programm.')
+    expect(find('[data-testid="consent-problem"]')!.textContent).toBe('The return address does not belong to this program.')
     act(() => root.unmount())
     root = createRoot(box)
     calls = []
     show(<ConsentPage request={request} oauthBase={OAUTH} search="?state=s1" navigate={() => undefined} />)
     await settle()
     expect(calls).toEqual([])
-    expect(find('[data-testid="consent-problem"]')!.textContent).toContain('Der Adresse fehlen Angaben.')
+    expect(find('[data-testid="consent-problem"]')!.textContent).toContain('The address lacks details. Start connecting again in the program.')
   })
 })
 
@@ -537,7 +537,7 @@ describe('the operator', () => {
     click(programs)
     await settle()
     // MCP 21 (1.1.2): each change is kept at once and says so shortly.
-    expect(find('[data-testid="mcp-operator-saved"]')!.textContent).toBe('Gespeichert.')
+    expect(find('[data-testid="mcp-operator-saved"]')!.textContent).toBe('Saved.')
     click(find(`[data-testid="mcp-operator-level-${LEVELS[0]}"]`))
     await settle()
     click(find('[data-testid="mcp-operator-blocked"] button[aria-expanded]'))
@@ -545,7 +545,7 @@ describe('the operator', () => {
     click(find('[data-testid="mcp-operator-block-delete_note"]'))
     await settle()
     expect(posts().map((call) => call.body)).toEqual([{ programs: false }, { max_level: LEVELS[0] }, { blocked_tools: ['delete_note'] }])
-    expect(find('[data-testid="mcp-operator-blocked-count"]')!.textContent).toBe('1 gesperrt')
+    expect(find('[data-testid="mcp-operator-blocked-count"]')!.textContent).toBe('1 blocked')
     expect(document.querySelector('[role="switch"]')).toBeNull()
   })
 })
@@ -571,11 +571,11 @@ describe('every button of the parts', () => {
       expect(found.dataset.icon).toBeTruthy()
       expect(found.textContent?.trim()).toBeTruthy()
     }
-    // MCP 20: "Ablehnen" is secondary with X everywhere, "Erlauben" primary with Check.
-    const declines = buttons.filter((item) => item.textContent?.trim() === 'Ablehnen')
+    // MCP 20: "Decline" is secondary with X everywhere, "Allow" primary with Check.
+    const declines = buttons.filter((item) => item.textContent?.trim() === 'Decline')
     expect(declines.length).toBeGreaterThan(2)
     for (const found of declines) expect([found.dataset.kind, found.dataset.icon]).toEqual(['secondary', 'X'])
-    for (const found of buttons.filter((item) => item.textContent?.trim() === 'Erlauben' && item.dataset.size)) expect([found.dataset.kind, found.dataset.icon]).toEqual(['primary', 'Check'])
+    for (const found of buttons.filter((item) => item.textContent?.trim() === 'Allow' && item.dataset.size)) expect([found.dataset.kind, found.dataset.icon]).toEqual(['primary', 'Check'])
   })
 
   it('speak English and French', async () => {

@@ -1,6 +1,6 @@
 // Vorlage nexpost 1.1.0
 /**
- * Every text of the post module is in the app, in German and English, through the app's own i18n, and the mail
+ * Every text of the post module is in the app, in English, through the app's own i18n, and the mail
  * server card shows the module's fields in the module's order. Copied once by the module's `tools/sync.py` to
  * `frontend/src/nexpost.test.ts`; then the app's file. Fill in the places marked APP.
  */
@@ -8,14 +8,13 @@ import { describe, expect, it } from 'vitest'
 
 
 import { MAIL_FIELDS, mailErrorKey, postVariables, warnUnencrypted } from './vendor/nexpost/post'
-import de from './vendor/nexpost/post.de.json'
 import en from './vendor/nexpost/post.en.json'
 // APP: the app's i18n instance after its set-up (with the module's files merged into the resources and
 // interpolation.defaultVariables: postVariables(APP_NAME)).
 import i18n from './i18n'
 
 // APP: the app's name as its container is called.
-const APP_NAME = 'nexdiary'
+const APP_NAME = 'devJourney'
 // APP: the fields the app's mail server card shows, top to bottom (MAIL_FIELDS): nexdiary's card lays them out by
 // MAIL_FIELDS itself (pages/settings/ServerCards.tsx, MailCard), held to it by the test at the end.
 const APP_FIELDS: readonly string[] = MAIL_FIELDS
@@ -33,7 +32,7 @@ const values = { email: 'kim@example.com', when: 'today', error: 'mail_unreachab
 const fill: Record<string, string | number> = { ...postVariables(APP_NAME), ...values }
 
 describe('the post texts', () => {
-  for (const [language, tree] of [['de', de], ['en', en]] as const) {
+  for (const [language, tree] of [['en', en]] as const) {
     it(`are all in the app in ${language}, word for word`, async () => {
       await i18n.changeLanguage(language)
       for (const [key, text] of leaves(tree as Tree)) {

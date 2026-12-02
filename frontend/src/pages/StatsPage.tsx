@@ -9,14 +9,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import { ApiError, statsApi, type Stats, type StatsDay, type StatsExtremes, type StatsRange, type StatsSpan, type StatsValue } from '../api/client'
+import { ApiError, statsApi, type Stats } from '../api/client'
 import { ChartTip } from '../components/ChartTip'
 import { YearAgo } from '../components/YearAgo'
-import { CoverImage } from '../covers/Cover'
-import { addDays, longDate, monthName, shortDay, weekdayName, weekdayShort } from '../lib/dates'
+import { addDays, longDate, monthName, weekdayShort } from '../lib/dates'
 import { errorText } from '../lib/errors'
 import type { Box } from '../lib/tip'
-import { Segment } from './settings/ui'
 
 
 function Tile({ icon: Icon, label, value, sub, extra }: { icon: typeof Flame; label: string; value: ReactNode; sub?: string; extra?: ReactNode }) {
@@ -137,13 +135,6 @@ export function StatsPage() {
       ) : (
         <>
           <YearCalendar data={data} />
-          <ValueOverTime data={data} />
-          <BestWorst data={data} />
-
-          <div className="grid items-start gap-6 lg:grid-cols-2">
-            <Weekdays data={data} />
-            <Together data={data} />
-          </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Tags data={data} />
@@ -184,18 +175,11 @@ function ReviewLinks() {
   )
 }
 
-/** What a panel says while no value is asked for, or while there are too few days with one. */
-function Hint({ value, thin }: { value: StatsValue | null; thin?: string }) {
-  const { t } = useTranslation()
-  return <p className="text-sm text-muted">{value ? (thin ?? t('stats.needValue', { name: value.name })) : t('stats.noValue')}</p>
-}
-
 // --- the year as a calendar: one square per day, darker for a higher value ----------------------------------------------
 
 function YearCalendar({ data }: { data: Stats }) {
   const { t, i18n } = useTranslation()
-  const value = data.value
-  const [mode, setMode] = useState<'value' | 'written'>(value ? 'value' : 'written')
+  // Ratings are gone from the devotional journal: the calendar shows only which days were written.
   /** The square pointed at, and where it is in the window: the tooltip is drawn there, outside the card. */
   const [hover, setHover] = useState<{ date: string; anchor: Box } | null>(null)
   const dismiss = useCallback(() => setHover(null), [])
@@ -209,10 +193,7 @@ function YearCalendar({ data }: { data: Stats }) {
   const level = (date: string) => {
     const day = byDate.get(date)
     if (!day) return 0
-    if (mode === 'written') return day.written ? 4 : 0
-    const v = day.value
-    if (v === null) return day.written ? 1 : 0
-    return v <= 3 ? 1 : v <= 5 ? 2 : v <= 7 ? 3 : 4
+    return day.written ? 4 : 0
   }
   const opacity = [0, 0.25, 0.45, 0.7, 1]
   const width = left + calendar.weeks * (cell + gap)
@@ -231,19 +212,7 @@ function YearCalendar({ data }: { data: Stats }) {
   return (
     <Panel
       title={t('stats.calendar.title')}
-      text={mode === 'value' && value ? t('stats.calendar.textValue', { name: value.name }) : t('stats.calendar.textWritten')}
-      extra={
-        value && (
-          <Segment
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'value', label: value.name },
-              { value: 'written', label: t('stats.calendar.written') },
-            ]}
-          />
-        )
-      }
+      text={t('stats.calendar.textWritten')}
     >
       <div ref={box} className="relative overflow-x-auto">
         <svg viewBox={`0 0 ${width} ${top + 7 * (cell + gap)}`} className="w-full min-w-[30rem]" role="img" aria-label={t('stats.calendar.label', { count: calendar.weeks })}>
@@ -292,246 +261,22 @@ function YearCalendar({ data }: { data: Stats }) {
           <br />
           <span className="line-clamp-4 block">
             {hovered
-              ? `${hovered.title || t('journal.untitled')}${hovered.value !== null && value ? ` · ${t('stats.calendar.withValue', { name: value.name, value: hovered.value })}` : ''}`
+              ? hovered.title || t('journal.untitled')
               : t('stats.calendar.nothingWritten')}
           </span>
         </ChartTip>
       )}
       <div className="mt-3 flex items-center justify-end gap-1.5 text-xs text-muted">
-        {mode === 'value' && value ? value.low || '1' : t('stats.calendar.nothing')}
+        {t('stats.calendar.nothing')}
         {opacity.map((o, i) => (
           <span key={i} className="h-3 w-3 rounded-[3px]" style={{ background: i ? 'var(--accent)' : 'var(--sheet-2)', opacity: i ? o : 1 }} />
         ))}
-        {mode === 'value' && value ? value.high || '10' : t('stats.calendar.legendWritten')}
+        {t('stats.calendar.legendWritten')}
       </div>
     </Panel>
   )
 }
-
-// --- one value over time: the days as dots, the mean of the week as a line ----------------------------------------------
-
-function ValueOverTime({ data }: { data: Stats }) {
-  const { t, i18n } = useTranslation()
-  const format = useFormat()
-  const [id, setId] = useState(data.value?.id ?? '')
-  const [range, setRange] = useState<StatsRange>('90')
-  const [hover, setHover] = useState<number | null>(null)
-  /** The dot pointed at, in window coordinates: the tooltip is drawn there, outside the card. */
-  const [anchor, setAnchor] = useState<Box | null>(null)
-  const dismiss = useCallback(() => {
-    setHover(null)
-    setAnchor(null)
-  }, [])
-  const [narrow, setNarrow] = useState(() => window.innerWidth < 640)
-  useEffect(() => {
-    const on = () => setNarrow(window.innerWidth < 640)
-    window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
-  }, [])
-  const series = data.series.values[id]
-  const found = data.values.find((v) => v.id === id)
-  if (!series || !found)
-    return (
-      <Panel title={t('stats.series.titleNone')}>
-        <Hint value={null} />
-      </Panel>
-    )
-  const n = Number(range)
-  const values = series.values.slice(-n)
-  const means = series.means.slice(-n)
-  const dateAt = (i: number) => addDays(data.series.end, i - n + 1)
-  const W = narrow ? 360 : 720
-  const H = narrow ? 240 : 220
-  const pad = { l: 26, r: 8, t: 10, b: 24 }
-  const x = (i: number) => pad.l + (i / (n - 1)) * (W - pad.l - pad.r)
-  const y = (v: number) => pad.t + (1 - (v - 1) / 9) * (H - pad.t - pad.b)
-  let d = ''
-  means.forEach((v, i) => {
-    if (v === null) return
-    d += `${d && means[i - 1] !== null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`
-  })
-  const mean = series.mean[range]
-  const at = hover !== null ? { date: dateAt(hover), value: values[hover], mean: means[hover] } : null
-  const point = (clientX: number, svg: SVGSVGElement) => {
-    const r = svg.getBoundingClientRect()
-    const px = ((clientX - r.left) / r.width) * W
-    const i = Math.max(0, Math.min(n - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (n - 1))))
-    setHover(i)
-    // The tooltip points at the day's line over the plot, in window coordinates (the svg is scaled to its card).
-    const scale = r.width / W
-    setAnchor({ left: r.left + x(i) * scale, top: r.top + pad.t * scale, width: 0, height: (H - pad.t - pad.b) * scale })
-  }
-  return (
-    <Panel
-      title={t('stats.series.title', { name: found.name })}
-      text={mean === null ? t('stats.series.textNone') : t('stats.series.text', { mean: format.decimal(mean) })}
-      extra={
-        <div className="flex flex-wrap gap-2">
-          <select
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-            aria-label={t('stats.series.pick')}
-            className="h-9 rounded-full border border-line bg-sheet px-3 text-sm font-semibold text-ink"
-          >
-            {data.values.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
-          <Segment
-            value={range}
-            onChange={setRange}
-            options={[
-              { value: '30', label: t('stats.series.range30') },
-              { value: '90', label: t('stats.series.range90') },
-              { value: '180', label: t('stats.series.range180') },
-            ]}
-          />
-        </div>
-      }
-    >
-      <div className="relative">
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          className="w-full"
-          role="img"
-          aria-label={t('stats.series.label', { name: found.name, count: n })}
-          onPointerMove={(e) => point(e.clientX, e.currentTarget)}
-          onPointerDown={(e) => point(e.clientX, e.currentTarget)}
-          // A finger that lifts leaves the tooltip standing; only a mouse that leaves takes it away.
-          onPointerLeave={(e) => e.pointerType === 'mouse' && dismiss()}
-        >
-          {[1, 4, 7, 10].map((v) => (
-            <g key={v}>
-              <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth={1} />
-              <text x={0} y={y(v) + 3} className="fill-[var(--muted)] text-[10px]">
-                {v}
-              </text>
-            </g>
-          ))}
-          {values.map((_, i) =>
-            i % Math.ceil(n / (narrow ? 3 : 6)) === 0 ? (
-              <text key={dateAt(i)} x={x(i)} y={H - 6} textAnchor="middle" className="fill-[var(--muted)] text-[10px]">
-                {shortDay(dateAt(i), i18n.language)}
-              </text>
-            ) : null,
-          )}
-          {values.map((v, i) => (v === null ? null : <circle key={dateAt(i)} cx={x(i)} cy={y(v)} r={n > 100 ? 2.5 : 3.5} fill="var(--accent)" fillOpacity={0.3} />))}
-          <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-          {at && hover !== null && (
-            <>
-              <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke="var(--ink)" strokeOpacity={0.25} />
-              {at.value !== null && <circle cx={x(hover)} cy={y(at.value)} r={5} fill="var(--accent)" stroke="var(--sheet)" strokeWidth={2} />}
-            </>
-          )}
-        </svg>
-      </div>
-      {at && anchor && (
-        <ChartTip anchor={anchor} onDismiss={dismiss}>
-          <span className="font-semibold">{longDate(at.date, i18n.language)}</span>
-          <br />
-          {at.value !== null ? `${found.name} ${at.value}` : t('stats.series.noValue')} · {t('stats.series.mean', { mean: format.decimal(at.mean) })}
-        </ChartTip>
-      )}
-    </Panel>
-  )
-}
-
 // --- the weekdays: the value on average per day of the week ------------------------------------------------------------
-
-function Weekdays({ data }: { data: Stats }) {
-  const { t, i18n } = useTranslation()
-  const format = useFormat()
-  const value = data.value
-  const [hover, setHover] = useState<number | null>(null)
-  const { days, best } = data.weekdays
-  return (
-    <Panel title={t('stats.weekdays.title')} text={value ? t('stats.weekdays.text', { name: value.name }) : undefined}>
-      {value && days.some((day) => day.n > 0) ? (
-        <>
-          <div className="flex h-44 items-end gap-2">
-            {days.map((day, i) => (
-              <div
-                key={i}
-                className="relative flex h-full flex-1 flex-col items-center justify-end gap-1.5"
-                onMouseEnter={() => setHover(i)}
-                onMouseLeave={() => setHover(null)}
-                onClick={() => setHover(hover === i ? null : i)}
-              >
-                <span className={`text-xs font-bold tabular-nums ${hover === i || i === best ? 'text-ink' : 'text-muted'}`}>{format.decimal(day.mean)}</span>
-                <div className="w-full max-w-12 rounded-t-[4px] bg-accent transition-opacity" style={{ height: `${((day.mean ?? 0) / 10) * 100}%`, opacity: i === best || hover === i ? 1 : 0.55 }} />
-                <span className="text-xs font-semibold text-muted">{weekdayShort(i, i18n.language)}</span>
-              </div>
-            ))}
-          </div>
-          <p className="mt-4 text-sm text-ink-2">
-            {best === null ? t('stats.weekdays.thin') : t('stats.weekdays.best', { name: value.name, day: weekdayName(best, i18n.language) })}
-          </p>
-        </>
-      ) : (
-        <Hint value={value} />
-      )}
-    </Panel>
-  )
-}
-
-// --- what goes together: plain sentences instead of a correlation matrix -----------------------------------------------
-
-function Together({ data }: { data: Stats }) {
-  const { t } = useTranslation()
-  const format = useFormat()
-  const value = data.value
-  const label = (row: Stats['together'][number]) => {
-    if (row.kind === 'value') return { a: t('stats.together.highValue', { name: row.name }), b: t('stats.together.lowValue', { name: row.name }) }
-    if (row.kind === 'weekend') return { a: t('stats.together.weekend'), b: t('stats.together.workdays') }
-    return { a: t('stats.together.withTag', { tag: row.tag }), b: t('stats.together.without') }
-  }
-  return (
-    <Panel title={t('stats.together.title')} text={value ? t('stats.together.text', { name: value.name }) : undefined}>
-      {data.together.length === 0 ? (
-        <Hint value={value} thin={t('stats.together.thin', { min: 5 })} />
-      ) : (
-        <ul className="space-y-3">
-          {data.together.map((row) => {
-            const { a, b } = label(row)
-            const key = row.kind === 'value' ? `v:${row.name}` : row.kind === 'tag' ? `t:${row.tag}` : 'weekend'
-            return (
-              <li key={key} className="rounded-xl bg-sheet-2/60 px-4 py-3">
-                <span className="sr-only">{t('stats.together.sentence', { a, aMean: format.decimal(row.a_mean), aDays: row.a_n, b, bMean: format.decimal(row.b_mean), bDays: row.b_n })}</span>
-                <div className="flex items-baseline justify-between gap-3 text-sm" aria-hidden>
-                  <span className="font-semibold">{a}</span>
-                  <span className={`text-xs font-bold ${row.similar ? 'text-muted' : 'text-accent'}`}>
-                    {row.similar ? t('stats.together.similar') : `${row.diff > 0 ? '+' : '−'}${format.decimal(Math.abs(row.diff))}`}
-                  </span>
-                </div>
-                <div className="mt-2 space-y-1" aria-hidden>
-                  {(
-                    [
-                      [t('stats.together.these'), row.a_mean, 1],
-                      [b, row.b_mean, 0.4],
-                    ] as const
-                  ).map(([name, mean, o]) => (
-                    <div key={name} className="flex items-center gap-2 text-xs">
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-sheet">
-                        <div className="h-full rounded-full bg-accent" style={{ width: `${(mean / 10) * 100}%`, opacity: o }} />
-                      </div>
-                      <span className="w-36 shrink-0 truncate text-right text-muted tabular-nums">
-                        {name} {format.decimal(mean)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      <p className="mt-3 text-xs text-muted">{t('stats.together.note')}</p>
-    </Panel>
-  )
-}
-
 function Tags({ data }: { data: Stats }) {
   const { t } = useTranslation()
   const max = data.tags[0]?.count ?? 1
@@ -575,54 +320,5 @@ function WritingSplit({ writing }: { writing: Stats['writing'] }) {
         </li>
       ))}
     </ul>
-  )
-}
-
-// The best and the worst day by the value, in a chosen span. With equal ratings the more recent day counts (the server decides).
-function BestWorst({ data }: { data: Stats }) {
-  const { t, i18n } = useTranslation()
-  const value = data.value
-  const [span, setSpan] = useState<StatsSpan>('365')
-  const found: StatsExtremes = data.extremes[span]
-  const card = (day: StatsDay | null, label: string) =>
-    day && value ? (
-      <Link to={`/tag/${day.date}`} className="group overflow-hidden rounded-2xl border border-line bg-sheet-2/40 hover:border-accent">
-        <div className="relative">
-          <CoverImage cover={day.cover} crop={day.cover_crop} className="aspect-[16/8] w-full" />
-          <span className="absolute top-3 left-3 rounded-full bg-black/45 px-3 py-1 text-xs font-bold text-white backdrop-blur">{label}</span>
-          <span className="absolute right-3 bottom-3 rounded-full bg-sheet px-3 py-1 text-sm font-bold text-ink">{t('stats.extremes.badge', { name: value.name, value: day.value })}</span>
-        </div>
-        <div className="p-4">
-          <div className="text-xs font-semibold tracking-wide text-muted uppercase">{longDate(day.date, i18n.language, true)}</div>
-          <div className="mt-0.5 font-display text-lg font-semibold group-hover:text-accent">{day.title || t('journal.untitled')}</div>
-          <p className="mt-1 line-clamp-2 font-serif text-sm text-ink-2">{day.excerpt}</p>
-        </div>
-      </Link>
-    ) : null
-  return (
-    <Panel
-      title={t('stats.extremes.title')}
-      text={value ? t('stats.extremes.text', { name: value.name }) : undefined}
-      extra={
-        <Segment
-          value={span}
-          onChange={setSpan}
-          options={[
-            { value: '30', label: t('stats.extremes.span30') },
-            { value: '365', label: t('stats.extremes.span365') },
-            { value: 'all', label: t('stats.extremes.spanAll') },
-          ]}
-        />
-      }
-    >
-      {found.best && found.worst ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {card(found.best, t('stats.extremes.best'))}
-          {card(found.worst, t('stats.extremes.worst'))}
-        </div>
-      ) : (
-        <Hint value={value} />
-      )}
-    </Panel>
   )
 }

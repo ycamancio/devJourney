@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 /**
  * Since 1.1.0: the module's cards in the app (``SignInPage.tsx``, ``AccountCards.tsx``): built from the ui kit, in the
- * order and with the words and buttons the plan "Einstellungen" names. Copied once by bauplaene/konten/tools/sync.py
+ * order and with the words and buttons the plan "Settings" names. Copied once by bauplaene/konten/tools/sync.py
  * to ``frontend/src/nexkonten.cards.test.tsx``; then the app's file. Fill in the places marked APP. Needs react-dom and
  * @testing-library/dom, both in every app. The words come from the module's files, filled the way i18next fills them.
  */
@@ -25,15 +25,15 @@ const APP = 'nexdiary'
 
 /** The words of the module oidc the card "Sign-in" uses (the app loads them from its own copy of nexoidc). */
 const OIDC: Record<string, string> = {
-  'oidc.admin.signInTitle': 'Anmeldung',
-  'oidc.admin.password': 'Anmeldung mit Passwort',
+  'oidc.admin.signInTitle': 'Sign-in',
+  'oidc.admin.password': 'Sign-in with a password',
   'oidc.admin.passwordHint': 'Aus: Nur die Anbieter lassen herein.',
-  'oidc.admin.address': 'Öffentliche Adresse',
+  'oidc.admin.address': 'Public address',
   'oidc.admin.addressHint': 'Die Adresse, unter der man {{app}} erreicht.',
   'oidc.admin.addressChangeConfirm': 'authentik kennt noch {{address}}.',
   'oidc.admin.addressChangeHand_one': '{{count}} von Hand.',
   'oidc.admin.addressChangeHand_other': '{{count}} von Hand.',
-  'oidc.admin.trustsSecondFactor': 'Der Anbieter prüft den zweiten Faktor selbst',
+  'oidc.admin.trustsSecondFactor': 'The provider checks the second factor itself',
 }
 
 function leaves(tree: Record<string, unknown>, prefix = ''): Record<string, string> {
@@ -59,7 +59,7 @@ function translator(words: Record<string, unknown>): Translate {
   }
 }
 
-const t = translator(german)
+const t = translator(english)
 
 let root: Root
 let box: HTMLDivElement
@@ -76,7 +76,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-function show(node: ReactNode, language = 'de'): void {
+function show(node: ReactNode, language = 'en'): void {
   act(() => root.render(<NexuiLanguage language={language}>{node}</NexuiLanguage>))
 }
 
@@ -163,14 +163,14 @@ describe('Server › Sign-in (konten 1.1.0)', () => {
   it('colours the symbol by the worst point and keeps every point closed until opened', async () => {
     page()
     expect(document.querySelector('[data-ready]')?.getAttribute('data-ready')).toBe('bad')
-    expect(document.querySelector('[data-testid="ready-summary"]')?.textContent).toBe('2 Punkte offen')
+    expect(document.querySelector('[data-testid="ready-summary"]')?.textContent).toBe('2 points open')
     const heads = [...document.querySelectorAll('[data-card="sign-in-ready"] button[aria-expanded]')]
     expect(heads).toHaveLength(3)
     expect(heads.every((head) => head.getAttribute('aria-expanded') === 'false')).toBe(true)
     expect(document.querySelector('[data-testid="ready-text-factorForAll"]')).toBeNull()
     await click(heads[1])
     expect(document.querySelector('[data-testid="ready-text-factorForAll"]')?.textContent).toBe(t('account.ready.factorForAll.bad'))
-    expect(document.querySelector('[data-state="bad"]')?.getAttribute('aria-label')).toBe('offen')
+    expect(document.querySelector('[data-state="bad"]')?.getAttribute('aria-label')).toBe('open')
   })
 
   it('has the parts of the card in their order, the placeholder of the app and the address saved beside its field', async () => {
@@ -188,17 +188,17 @@ describe('Server › Sign-in (konten 1.1.0)', () => {
   it('says "Gespeichert." only after the address was saved, never while authentik is asked first (since E44)', async () => {
     const question = { count: 2, hand: 0, address: 'https://old.example.com' }
     const onSaveAddress = vi.fn(async (_url: string, confirm: boolean) => (confirm ? null : question))
-    page({ onSaveAddress, saved: 'Gespeichert.' })
+    page({ onSaveAddress, saved: 'Saved.' })
     const card = document.querySelector('[data-card="sign-in"]') as HTMLElement
     await click(card.querySelector('[data-part="field-action"] button'))
     expect(onSaveAddress).toHaveBeenCalledWith('', false)
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
-    expect(document.body.textContent).not.toContain('Gespeichert.')
+    expect(document.body.textContent).not.toContain('Saved.')
     const dialog = document.querySelector('[role="dialog"]') as HTMLElement
     await click([...dialog.querySelectorAll('button')].find((entry) => entry.textContent?.trim() === t('account.save')))
     expect(onSaveAddress).toHaveBeenLastCalledWith('', true)
     expect(document.querySelector('[role="dialog"]')).toBeNull()
-    expect(document.body.textContent).toContain('Gespeichert.')
+    expect(document.body.textContent).toContain('Saved.')
   })
 
   it('keeps password sign-in on without a provider and the second factor off without an own one', () => {
@@ -213,13 +213,13 @@ describe('Server › Sign-in (konten 1.1.0)', () => {
     page()
     const locked = document.querySelector('[data-card="sign-in"]')?.textContent ?? ''
     expect(locked).toContain(`${t('account.ownSecondFactorFirst')} ${t('account.factorRequiredExemptLocked', { trusts })}`)
-    expect(locked).toContain('„Der Anbieter prüft den zweiten Faktor selbst“')
+    expect(locked).toContain('“The provider checks the second factor itself”')
     act(() => root.unmount())
     root = createRoot(box)
     page({ view: { ...VIEW, factor_required: false, factor_may_go_on: true } })
     const open = document.querySelector('[data-card="sign-in"]')?.textContent ?? ''
     expect(open).toContain(`${t('account.factorRequiredSwitchHint')} ${t('account.factorRequiredExempt', { trusts })}`)
-    expect(open).toContain('Konten von einem Anmeldeanbieter bringen dessen eigenen mit.')
+    expect(open).toContain("Accounts from a sign-in provider bring the provider's.")
   })
 
   it('asks for the password before the second factor goes off', async () => {
@@ -247,7 +247,7 @@ describe('the cards of the profile, appearance and accounts (konten 1.1.0)', () 
   it('"Aussehen" is the theme of the account, "system" while it has none', async () => {
     const onChange = vi.fn()
     show(<AppearanceCard theme="" onChange={onChange} />)
-    expect(document.querySelector('[data-card="appearance"] h2')?.textContent).toBe('Aussehen')
+    expect(document.querySelector('[data-card="appearance"] h2')?.textContent).toBe('Look')
     const radios = [...document.querySelectorAll('[role="radio"]')]
     expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
     await click(radios[1])
@@ -266,8 +266,8 @@ describe('the cards of the profile, appearance and accounts (konten 1.1.0)', () 
 
   it('"Abmelden" says the sentence of the module and asks first while changes wait', async () => {
     const onSignOut = vi.fn()
-    show(<SignOutCard t={t} things="Notizen" pending={2} onSignOut={onSignOut} />)
-    expect(document.querySelector('[data-card="sign-out"]')?.textContent).toContain('Beendet deine Sitzung in diesem Browser. Deine Notizen bleiben, wie sie sind.')
+    show(<SignOutCard t={t} things="notes" pending={2} onSignOut={onSignOut} />)
+    expect(document.querySelector('[data-card="sign-out"]')?.textContent).toContain('Ends your session in this browser. Your notes stay as they are.')
     await click(document.querySelector('[data-testid="sign-out"]'))
     expect(onSignOut).not.toHaveBeenCalled()
     await click(button(t('account.signOutAnyway')))
@@ -278,7 +278,7 @@ describe('the cards of the profile, appearance and accounts (konten 1.1.0)', () 
   it('"Was du siehst" shows the sentence of the app', () => {
     show(<WhatYouSeeCard t={t} text="Als Betreiber siehst du Namen, aber nie Notizen." />)
     const card = document.querySelector('[data-card="accounts-what-you-see"]')
-    expect(card?.querySelector('h2')?.textContent).toBe('Was du siehst')
+    expect(card?.querySelector('h2')?.textContent).toBe('What you see')
     expect(card?.textContent).toContain('aber nie Notizen')
   })
 
@@ -305,7 +305,7 @@ describe('the box Passkeys without a public https address (since E49)', () => {
     const note = document.querySelector('[data-testid="passkey-needs-address"]') as HTMLElement
     expect(note.textContent).toContain(t('account.passkeysNeedAddress'))
     const place = note.querySelector('a') as HTMLAnchorElement
-    expect([place.textContent, place.getAttribute('href')]).toEqual(['Server › Anmeldung', '/settings/sign-in'])
+    expect([place.textContent, place.getAttribute('href')]).toEqual(['Server › Sign-in', '/settings/sign-in'])
     expect([...document.querySelectorAll('button')].some((entry) => entry.textContent?.includes(t('account.passkeyAdd')))).toBe(false)
   })
 
@@ -338,7 +338,7 @@ describe('the new password is called "Neues Passwort" where it replaces one (sin
       expect([label(screen, german), label(screen, english), label(screen, french)]).toEqual(['Neues Passwort', 'New password', 'Nouveau mot de passe'])
       expect(fieldLabel(screen, 'newPassword')).toBe('account.changedPassword')
     }
-    expect(screenFields('change').map((spec) => t(spec.label))).toEqual(['Aktuelles Passwort', 'Neues Passwort', 'Passwort wiederholen'])
+    expect(screenFields('change').map((spec) => t(spec.label))).toEqual(['Current password', 'New password', 'Repeat password'])
   })
 
   it('stays "Passwort" where it is the first one: setup and invitation', () => {

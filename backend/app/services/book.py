@@ -75,20 +75,6 @@ MUTED = colors.HexColor("#8a7867")
 
 #: The words of the book, in the person's language; English for any other.
 TEXTS: dict[str, dict[str, Any]] = {
-    "de": {
-        "months": ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
-                   "November", "Dezember"],
-        "weekdays": ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
-        "date": "{weekday}, {day}. {month} {year}",
-        "of": "Das Tagebuch von {name}",
-        "contents": "Inhalt",
-        "chapter": "Kapitel",
-        "days": {1: "1 Tag", 0: "{n} Tage"},
-        "appendix": "Anhang",
-        "notes": "Rohnotizen",
-        "attachments": "Anhänge",
-        "kinds": {"video": "Video", "audio": "Ton", "pdf": "PDF", "link": "Link"},
-    },
     "en": {
         "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
                    "November", "December"],
@@ -125,7 +111,7 @@ class Options:
     photos: bool = True
     values: bool = False
     notes: bool = False
-    language: str = "de"
+    language: str = "en"
 
 
 # --- Sealing --------------------------------------------------------------------------------------------------------
@@ -947,7 +933,7 @@ def make(db: Session, job: Job, options: Options, name: str, out: Any) -> int:
         canvas.restoreState()
 
     document = Document(out, pagesize=(layout.width, layout.height), title=f"{options.year}", author=name,
-                        creator="nexdiary", producer="nexdiary", subject="", invariant=1)
+                        creator="devJourney", producer="devJourney", subject="", invariant=1)
     whole = Frame(0, 0, layout.width, layout.height, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0,
                   id="whole")
     text = Frame(layout.margin, layout.bottom, layout.frame_width, layout.frame_height, leftPadding=0,

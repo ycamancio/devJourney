@@ -44,6 +44,8 @@ def _item(day: str, content: dict[str, Any] | None, photo_ids: set[str], first: 
         "cover": cover,
         "cover_crop": diary.shown_crop(shown, chosen),
         "written_by": shown["written_by"],
+        "kind": shown.get("kind") if shown.get("kind") in diary.KINDS else "",
+        "reference": shown.get("reference") or "",
         "first_value": {"name": first["name"], "value": rating} if first and isinstance(rating, int) else None,
         "shared_with": shared_with,
         "locked": locked,
@@ -86,6 +88,36 @@ def page(db: Session, account_id: int, dek: bytes, *, before: str | None, limit:
             break
         cursor = rows[-1].date
     return {"days": items(db, account_id, dek, found), "more": more}
+
+
+#: The most entries "Latest entries" on the home page may ask for at once.
+LATEST_MAX = 30
+
+
+def latest(db: Session, account_id: int, dek: bytes, limit: int) -> list[dict[str, Any]]:
+    """The own days with a page, the most recently created first (the day itself breaks a tie), each with when it was
+    created: the list "Latest entries" on the home page. A day that holds just values or tags is not listed."""
+    limit = min(max(limit, 1), LATEST_MAX)
+    found: list[tuple[str, dict[str, Any] | None]] = []
+    created: dict[str, Any] = {}
+    offset = 0
+    while len(found) < limit:
+        rows = db.execute(
+            select(Day.date, Day.content_enc, Day.created_at).where(Day.user_id == account_id)
+            .order_by(Day.created_at.desc(), Day.date.desc()).offset(offset).limit(BATCH)
+        ).all()
+        for row in rows:
+            content = diary._readable_content(account_id, dek, row.date, row.content_enc)
+            if not has_page(content):
+                continue
+            found.append((row.date, content))
+            created[row.date] = row.created_at
+            if len(found) == limit:
+                break
+        if len(rows) < BATCH:
+            break
+        offset += BATCH
+    return [{**item, "created_at": created[item["date"]].isoformat()} for item in items(db, account_id, dek, found)]
 
 
 def items(db: Session, account_id: int, dek: bytes,

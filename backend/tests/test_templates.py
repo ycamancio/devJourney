@@ -42,7 +42,7 @@ def code(answer: Any) -> tuple[int, str]:
 
 
 def test_there_are_no_templates_from_the_start(client: TestClient, account: Account) -> None:
-    assert client.get("/api/templates").json() == {"templates": [], "default": None, "revision": -1}
+    assert client.get("/api/templates").json() == {"templates": [], "default": None, "mode": "template", "revision": -1}
 
 
 def test_templates_are_saved_whole_and_read_back_with_an_id_each(client: TestClient, account: Account) -> None:
@@ -121,7 +121,7 @@ def test_the_default_must_be_one_of_the_templates(client: TestClient, account: A
     assert code(put(client, first["templates"], default="none", revision=0)) == (422, "template_unknown")
     assert saved(client, first["templates"], default=wanted, revision=0)["default"] == wanted
     # The default goes with its template.
-    assert saved(client, [], default=None, revision=1) == {"templates": [], "default": None, "revision": 2}
+    assert saved(client, [], default=None, revision=1) == {"templates": [], "default": None, "mode": "template", "revision": 2}
     with person("ben") as ben:
         other = saved(ben, [LOOKING_BACK])["templates"][0]["id"]
     assert code(put(client, first["templates"], default=other, revision=2)) == (422, "template_unknown")
@@ -182,7 +182,7 @@ def test_two_first_saves_at_the_same_moment_never_both_land(client: TestClient, 
 def test_nobody_sees_or_changes_the_templates_of_another(client: TestClient, account: Account) -> None:
     mine = saved(client, [LOOKING_BACK])
     with person("ben") as ben:
-        assert ben.get("/api/templates").json() == {"templates": [], "default": None, "revision": -1}
+        assert ben.get("/api/templates").json() == {"templates": [], "default": None, "mode": "template", "revision": -1}
         # Not by their id either.
         assert code(put(ben, mine["templates"], revision=-1)) == (422, "template_unknown")
         assert ben.get("/api/templates").json()["templates"] == []
@@ -230,7 +230,7 @@ def test_a_value_that_does_not_open_reads_as_none_and_can_be_replaced(client: Te
     with SessionLocal() as db:
         db.execute(text("UPDATE writing_templates SET content_enc = :junk"), {"junk": secrets.token_bytes(64)})
         db.commit()
-    assert client.get("/api/templates").json() == {"templates": [], "default": None, "revision": 0}
+    assert client.get("/api/templates").json() == {"templates": [], "default": None, "mode": "template", "revision": 0}
     assert saved(client, [LOOKING_BACK], revision=0)["revision"] == 1
 
 

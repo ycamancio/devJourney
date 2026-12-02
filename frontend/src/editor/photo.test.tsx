@@ -24,7 +24,7 @@ async function show(value: string, handle = createRef<DiaryEditorHandle>(), imag
   document.body.appendChild(box)
   root = createRoot(box)
   await act(async () => {
-    root.render(<DiaryEditor ref={handle} value={value} onChange={onChange} placeholder="Schreib einfach los …" label="Text des Tages" images={images} />)
+    root.render(<DiaryEditor ref={handle} value={value} onChange={onChange} placeholder="Just start writing …" label="Text of the day" images={images} />)
   })
   return await until(() => box.querySelector<HTMLElement>('[contenteditable=true]'), 'the editor starting')
 }
@@ -123,16 +123,16 @@ describe('a photo in the text of the editor', () => {
     const handle = createRef<DiaryEditorHandle>()
     const editable = await show(`Eins.\n\n![a](photo:${ID})\n\nZwei.\n\n![b](photo:${OTHER})`, handle)
     const tool = (figure: number, name: string) => editable.querySelectorAll('figure')[figure].querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
-    await act(async () => tool(0, 'Nach oben').click())
+    await act(async () => tool(0, 'Move up').click())
     expect(markdown(handle)).toBe(`![a](photo:${ID})\n\nEins.\n\nZwei.\n\n![b](photo:${OTHER})`)
-    await act(async () => tool(0, 'Nach oben').click())
+    await act(async () => tool(0, 'Move up').click())
     expect(markdown(handle).startsWith(`![a](photo:${ID})`)).toBe(true)
-    await act(async () => tool(1, 'Nach unten').click())
-    await act(async () => tool(0, 'Nach unten').click())
+    await act(async () => tool(1, 'Move down').click())
+    await act(async () => tool(0, 'Move down').click())
     expect(markdown(handle)).toBe(`Eins.\n\n![a](photo:${ID})\n\nZwei.\n\n![b](photo:${OTHER})`)
-    await act(async () => tool(1, 'Nach unten').click())
+    await act(async () => tool(1, 'Move down').click())
     expect(markdown(handle).endsWith(`![b](photo:${OTHER})`)).toBe(true)
-    await act(async () => tool(0, 'Bild entfernen').click())
+    await act(async () => tool(0, 'Remove picture').click())
     expect(markdown(handle)).toBe(`Eins.\n\nZwei.\n\n![b](photo:${OTHER})`)
     expect(editable.querySelectorAll('figure')).toHaveLength(1)
   })
@@ -158,7 +158,7 @@ describe('a photo in the text of the editor', () => {
       img.dispatchEvent(new Event('error'))
     })
     expect(editable.querySelector('.diary-photo-gone')?.hasAttribute('hidden')).toBe(false)
-    expect(editable.querySelector('.diary-photo-gone')?.textContent).toBe('Dieses Foto gibt es nicht mehr.')
+    expect(editable.querySelector('.diary-photo-gone')?.textContent).toBe('This photo is gone.')
     expect((img as HTMLElement).hidden).toBe(true)
   })
 
@@ -185,21 +185,21 @@ describe('the button "Bild einfügen"', () => {
 
   it('is not there without ways to bring a picture', async () => {
     await show('')
-    expect(box.querySelector('[aria-label="Bild einfügen"]')).toBeNull()
+    expect(box.querySelector('[aria-label="Insert picture"]')).toBeNull()
   })
 
   it('offers the camera and a file always, and Immich and the photos of the day only where there are', async () => {
     await show('', createRef(), ways())
-    const open = () => box.querySelector<HTMLButtonElement>('[aria-label="Bild einfügen"]')!
+    const open = () => box.querySelector<HTMLButtonElement>('[aria-label="Insert picture"]')!
     expect(open().getAttribute('aria-expanded')).toBe('false')
     await act(async () => open().click())
     expect(open().getAttribute('aria-expanded')).toBe('true')
-    expect([...box.querySelectorAll('[role=menuitem]')].map((item) => item.textContent?.trim())).toEqual(['Foto aufnehmen', 'Datei hochladen'])
+    expect([...box.querySelectorAll('[role=menuitem]')].map((item) => item.textContent?.trim())).toEqual(['Take a photo', 'Upload a file'])
     act(() => root.unmount())
     box.remove()
     await show('', createRef(), ways({ onImmich: () => undefined, onDay: () => undefined }))
     await act(async () => open().click())
-    expect([...box.querySelectorAll('[role=menuitem]')].map((item) => item.textContent?.trim())).toEqual(['Foto aufnehmen', 'Datei hochladen', 'Aus Immich', 'Aus den Fotos dieses Tages'])
+    expect([...box.querySelectorAll('[role=menuitem]')].map((item) => item.textContent?.trim())).toEqual(['Take a photo', 'Upload a file', 'From Immich', 'From the photos of this day'])
   })
 
   it('hands a chosen file on, takes its menu away, and calls the other ways', async () => {
@@ -207,7 +207,7 @@ describe('the button "Bild einfügen"', () => {
     let immich = 0
     let day = 0
     await show('', createRef(), ways({ onFile: (file) => got.push(file), onImmich: () => immich++, onDay: () => day++ }))
-    const open = () => box.querySelector<HTMLButtonElement>('[aria-label="Bild einfügen"]')!
+    const open = () => box.querySelector<HTMLButtonElement>('[aria-label="Insert picture"]')!
     const inputs = [...box.querySelectorAll<HTMLInputElement>('input[type=file]')]
     expect(inputs.map((input) => input.getAttribute('capture'))).toEqual(['environment', null])
     expect(inputs.every((input) => input.accept === 'image/*')).toBe(true)
@@ -220,13 +220,13 @@ describe('the button "Bild einfügen"', () => {
     expect(immich).toBe(1)
     expect(box.querySelector('[role=menu]')).toBeNull()
     await act(async () => open().click())
-    await act(async () => [...box.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find((item) => item.textContent?.includes('Fotos dieses Tages'))!.click())
+    await act(async () => [...box.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find((item) => item.textContent?.includes('photos of this day'))!.click())
     expect(day).toBe(1)
   })
 
   it('closes on Escape and on a press elsewhere, and is shut while a picture is on its way', async () => {
     await show('', createRef(), ways())
-    const open = () => box.querySelector<HTMLButtonElement>('[aria-label="Bild einfügen"]')!
+    const open = () => box.querySelector<HTMLButtonElement>('[aria-label="Insert picture"]')!
     await act(async () => open().click())
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -297,16 +297,16 @@ describe('cutting a photo in the editor', () => {
     const handle = createRef<DiaryEditorHandle>()
     const editable = await show(`Text.\n\n![Mia](photo:${ID})`, handle)
     load(editable.querySelector<HTMLImageElement>('figure img')!, 4000, 3000)
-    await act(async () => button(editable.querySelector('figure')!, 'Zuschneiden').click())
+    await act(async () => button(editable.querySelector('figure')!, 'Crop').click())
     const open = await until(dialog, 'the dialog')
-    expect(open.getAttribute('aria-label')).toBe('Bild zuschneiden')
+    expect(open.getAttribute('aria-label')).toBe('Crop image')
     // The smaller copy, to learn its size.
     const copy = open.querySelector<HTMLImageElement>('img')!
     expect(copy.getAttribute('src')).toBe(`/api/photos/${ID}/preview`)
     load(copy, 400, 300)
     const stage = await until(() => open.querySelector<HTMLElement>('[data-text-crop-stage]'), 'the stage')
     expect(stage.querySelector('img')!.getAttribute('src')).toBe(`/api/photos/${ID}/preview`)
-    await act(async () => button(open, 'Drehen').click())
+    await act(async () => button(open, 'Rotate').click())
     expect(stage.querySelector('img')!.style.transform).toBe('translate(-50%, -50%) rotate(90deg)')
     const cut = open.querySelector<HTMLElement>('[data-text-crop-rect]')!
     await act(async () => {
@@ -315,7 +315,7 @@ describe('cutting a photo in the editor', () => {
     await act(async () => {
       cut.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
     })
-    await act(async () => button(open, 'Fertig').click())
+    await act(async () => button(open, 'Done').click())
     expect(dialog()).toBeNull()
     // A tenth smaller around the middle, then ten thousandths to the left.
     expect(markdown(handle)).toBe(`Text.\n\n![Mia](photo:${ID}#crop=35,45,909,909&rot=90)`)
@@ -326,18 +326,18 @@ describe('cutting a photo in the editor', () => {
   it('changes nothing on "Abbrechen", and "Zurücksetzen" takes the cut away', async () => {
     const handle = createRef<DiaryEditorHandle>()
     const editable = await show(`![Mia](photo:${ID}#crop=100,100,500,500&rot=270)`, handle)
-    await act(async () => button(editable.querySelector('figure')!, 'Zuschneiden').click())
+    await act(async () => button(editable.querySelector('figure')!, 'Crop').click())
     let open = await until(dialog, 'the dialog')
     load(open.querySelector<HTMLImageElement>('img')!, 400, 300)
-    await act(async () => button(open, 'Drehen').click())
-    await act(async () => button(open, 'Abbrechen').click())
+    await act(async () => button(open, 'Rotate').click())
+    await act(async () => button(open, 'Cancel').click())
     expect(dialog()).toBeNull()
     expect(markdown(handle)).toBe(`![Mia](photo:${ID}#crop=100,100,500,500&rot=270)`)
-    await act(async () => button(editable.querySelector('figure')!, 'Zuschneiden').click())
+    await act(async () => button(editable.querySelector('figure')!, 'Crop').click())
     open = await until(dialog, 'the dialog')
     load(open.querySelector<HTMLImageElement>('img')!, 400, 300)
-    await act(async () => button(open, 'Zurücksetzen').click())
-    await act(async () => button(open, 'Fertig').click())
+    await act(async () => button(open, 'Reset').click())
+    await act(async () => button(open, 'Done').click())
     expect(markdown(handle)).toBe(`![Mia](photo:${ID})`)
   })
 })

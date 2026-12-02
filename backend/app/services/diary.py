@@ -512,13 +512,6 @@ def excerpt(markdown: str, limit: int = EXCERPT_MAX) -> str:
 
 #: The values every person starts with: four asked, one off. The language is the account's.
 STARTING_VALUES: dict[str, list[dict[str, Any]]] = {
-    "de": [
-        {"name": "Stimmung", "hint": "Wie ging es dir heute?", "low": "mies", "high": "super", "active": True},
-        {"name": "Gesundheit", "hint": "Körperlich", "low": "krank", "high": "topfit", "active": True},
-        {"name": "Schlaf", "hint": "Letzte Nacht", "low": "kaum", "high": "erholt", "active": True},
-        {"name": "Arbeitstag", "hint": "Nur an Arbeitstagen", "low": "zäh", "high": "richtig gut", "active": True},
-        {"name": "Beziehung", "hint": "Wie war es miteinander?", "low": "schwierig", "high": "innig", "active": False},
-    ],
     "en": [
         {"name": "Mood", "hint": "How were you today?", "low": "awful", "high": "great", "active": True},
         {"name": "Health", "hint": "Physically", "low": "ill", "high": "in top form", "active": True},
@@ -530,6 +523,10 @@ STARTING_VALUES: dict[str, list[dict[str, Any]]] = {
 }
 
 
+#: Whether new accounts get ``STARTING_VALUES``. Off: the devotional journal has no ratings.
+SEED_VALUES = False
+
+
 def _value_aad(account_id: int, uid: str) -> bytes:
     return vault.aad(account_id, "value_defs", "data", uid)
 
@@ -539,9 +536,10 @@ def _new_value_id() -> str:
 
 
 def ensure_values(db: Session, account: Account, dek: bytes, language: str) -> None:
-    """The starting values, once per account: the mark is set in the same transaction as the values are written, and
-    only by the one request that finds it unset."""
-    if account.values_seeded:
+    """The starting values, once per account, while ``SEED_VALUES`` is on. Ratings are not part of the devotional
+    journal: the app leaves it off; the tests of the values machinery (still there for older data) switch it on. The
+    mark is set in the same transaction as the values are written, and only by the one request that finds it unset."""
+    if not SEED_VALUES or account.values_seeded:
         return
     taken = db.execute(
         update(Account).where(Account.id == account.id, Account.values_seeded.is_(False)).values(values_seeded=True)
@@ -550,7 +548,7 @@ def ensure_values(db: Session, account: Account, dek: bytes, language: str) -> N
         db.rollback()
         return
     moment = now()
-    for position, entry in enumerate(STARTING_VALUES["de" if language == "de" else "en"]):
+    for position, entry in enumerate(STARTING_VALUES["en"]):
         uid = _new_value_id()
         db.add(ValueDef(uid=uid, user_id=account.id, position=position, created_at=moment,
                         data_enc=vault.seal_json(dek, entry, _value_aad(account.id, uid))))
@@ -694,10 +692,12 @@ def _note_view(account_id: int, dek: bytes, row: Any) -> dict[str, Any]:
             if row.prompt_enc is not None else None
         prompt_id = vault.open_text(dek, row.prompt_ref_enc, _note_aad(account_id, row.uid, row.date, "prompt_ref")) \
             if row.prompt_ref_enc is not None else None
+        reference = vault.open_text(dek, row.reference_enc, _note_aad(account_id, row.uid, row.date, "reference")) \
+            if row.reference_enc is not None else ""
         broken = False
     except vault.SealError:
         unreadable("notes")
-        text_, prompt, prompt_id, broken = "", None, None, True
+        text_, prompt, prompt_id, reference, broken = "", None, None, "", True
     return {
         "id": row.uid,
         "date": row.date,
@@ -705,6 +705,8 @@ def _note_view(account_id: int, dek: bytes, row: Any) -> dict[str, Any]:
         "unreadable": broken,
         "prompt": prompt,
         "prompt_id": prompt_id,
+        "kind": row.kind or "",
+        "reference": reference,
         "photo_id": row.photo_id,
         "created_at": row.created_at.isoformat(),
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
@@ -712,7 +714,19 @@ def _note_view(account_id: int, dek: bytes, row: Any) -> dict[str, Any]:
 
 
 _NOTE_COLUMNS = (Note.uid, Note.date, Note.text_enc, Note.prompt_enc, Note.prompt_ref_enc, Note.photo_id,
-                 Note.created_at, Note.updated_at)
+                 Note.created_at, Note.updated_at, Note.kind, Note.reference_enc)
+#: The kinds of devotional entry; empty for an entry of before they were asked.
+KINDS = ("bible", "prayer", "sermon")
+#: The passage, or the preacher and the sermon's title.
+REFERENCE_MAX = 300
+
+
+def check_kind(kind: str | None) -> str:
+    if kind is None or kind == "":
+        return ""
+    if kind not in KINDS:
+        raise error("invalid_input", "The input is not valid.", 422, fields=["kind"])
+    return kind
 #: The id of a question a note answers: a shipped one (``group.index``) or an own one (``own.<hex>``).
 PROMPT_ID = re.compile(r"^(?:[a-z]{2,16}\.\d{1,3}|own\.[0-9a-f]{12})$")
 
@@ -757,7 +771,8 @@ def check_own_photo(db: Session, account_id: int, uid: str | None) -> str | None
 
 def add_note(db: Session, account_id: int, dek: bytes, uid: str, day: str, note_text: str,
              prompt: str | None, photo_id: str | None = None,
-             prompt_id: str | None = None) -> tuple[dict[str, Any], bool]:
+             prompt_id: str | None = None, kind: str | None = None,
+             reference: str | None = None) -> tuple[dict[str, Any], bool]:
     """The note, and whether it is new. The same id with the same text again returns the note that stands (a double
     click, a retry after a lost answer); the same id with another text is refused (``note_id_taken``): returning the
     old note would let the browser think the new text was kept. A note with a photo may be without words."""
@@ -766,6 +781,8 @@ def add_note(db: Session, account_id: int, dek: bytes, uid: str, day: str, note_
     if not note_text and photo_id is None:
         raise error("note_empty", "A note needs a text.", 422)
     prompt = clean_line(prompt, PROMPT_MAX, "prompt_too_long") if prompt else None
+    kind = check_kind(kind)
+    reference = clean_line(reference, REFERENCE_MAX, "reference_too_long") if reference else ""
     if prompt_id is not None and (prompt is None or not PROMPT_ID.match(prompt_id)):
         raise error("invalid_input", "The input is not valid.", 422, fields=["prompt_id"])
     existing = _note_row(db, account_id, uid)
@@ -777,18 +794,20 @@ def add_note(db: Session, account_id: int, dek: bytes, uid: str, day: str, note_
         "prompt": vault.seal_text(dek, prompt, _note_aad(account_id, uid, day, "prompt")) if prompt else None,
         "prompt_ref": vault.seal_text(dek, prompt_id, _note_aad(account_id, uid, day, "prompt_ref"))
         if prompt_id else None,
+        "reference": vault.seal_text(dek, reference, _note_aad(account_id, uid, day, "reference"))
+        if reference else None,
     }
     inserted = db.execute(
         text(
-            "INSERT INTO notes (uid, user_id, date, created_at, text_enc, prompt_enc, prompt_ref_enc, photo_id) "
-            "SELECT :uid, :user, :date, :now, :text, :prompt, :prompt_ref, :photo "
+            "INSERT INTO notes (uid, user_id, date, created_at, text_enc, prompt_enc, prompt_ref_enc, photo_id, kind, "
+            "reference_enc) SELECT :uid, :user, :date, :now, :text, :prompt, :prompt_ref, :photo, :kind, :reference "
             "WHERE (SELECT count(*) FROM notes WHERE user_id = :user AND date = :date) < :limit "
             # A day locked in between (a second device): decided in this statement, not in the check before it.
             "AND NOT EXISTS (SELECT 1 FROM days WHERE user_id = :user AND date = :date AND locked_at IS NOT NULL) "
             "ON CONFLICT (user_id, uid) DO NOTHING"
         ).bindparams(bindparam("now", type_=UtcDateTime())),
         {"uid": uid, "user": account_id, "date": day, "now": now(), "limit": NOTES_PER_DAY, "photo": photo_id,
-         **sealed},
+         "kind": kind, **sealed},
     )
     if inserted.rowcount == 1:
         quota.check_after_write(db, account_id, sum(len(value) for value in sealed.values() if value))
@@ -818,9 +837,13 @@ _KEEP: Any = object()
 
 
 def change_note(db: Session, account_id: int, dek: bytes, uid: str, note_text: str,
-                photo_id: Any = _KEEP) -> dict[str, Any]:
-    """A new text for a note, and with ``photo_id`` another photo (or None: none). A note keeps words or a photo."""
+                photo_id: Any = _KEEP, kind: Any = _KEEP, reference: Any = _KEEP) -> dict[str, Any]:
+    """A new text for a note, and with ``photo_id`` another photo (or None: none). A note keeps words or a photo.
+    ``kind`` and ``reference``, when given, change the kind of entry and its passage or preacher."""
     note_text = clean_text(note_text, NOTE_MAX, "note_too_long")
+    extra: dict[str, Any] = {}
+    if kind is not _KEEP:
+        extra["kind"] = check_kind(kind)
     row = _note_row(db, account_id, uid)
     if row is None:
         raise error("not_found", "Not found.", 404)
@@ -828,10 +851,14 @@ def change_note(db: Session, account_id: int, dek: bytes, uid: str, note_text: s
     if not note_text and photo is None:
         raise error("note_empty", "A note needs a text.", 422)
     sealed = vault.seal_text(dek, note_text, _note_aad(account_id, uid, row.date, "text"))
+    if reference is not _KEEP:
+        cleaned = clean_line(reference, REFERENCE_MAX, "reference_too_long") if reference else ""
+        extra["reference_enc"] = vault.seal_text(dek, cleaned, _note_aad(account_id, uid, row.date, "reference")) \
+            if cleaned else None
     ensure_open(db, account_id, row.date)
     changed = db.execute(update(Note).where(Note.user_id == account_id, Note.uid == uid, Note.date == row.date,
                                             ~_locked_day(Note.user_id, Note.date)).values(
-        text_enc=sealed, photo_id=photo, updated_at=now()))
+        text_enc=sealed, photo_id=photo, updated_at=now(), **extra))
     if changed.rowcount == 1:
         quota.check_after_write(db, account_id, len(sealed) - len(row.text_enc))
         _follow_note(db, account_id, dek, photo, row.date, uid)
@@ -948,8 +975,10 @@ def move_note(db: Session, account_id: int, dek: bytes, uid: str, direction: str
     moved = db.execute(
         text(
             "UPDATE notes SET date = :to, text_enc = :text, prompt_enc = :prompt, prompt_ref_enc = :prompt_ref, "
+            "reference_enc = :reference, "
             "updated_at = :now WHERE user_id = :user AND uid = :uid AND date = :from AND text_enc = :old_text "
             "AND (prompt_enc IS :old_prompt) AND (prompt_ref_enc IS :old_prompt_ref) "
+            "AND (reference_enc IS :old_reference) "
             "AND NOT EXISTS (SELECT 1 FROM days WHERE user_id = :user AND date IN (:from, :to) "
             "AND locked_at IS NOT NULL) "
             "AND (SELECT count(*) FROM notes WHERE user_id = :user AND date = :to) < :limit"
@@ -957,6 +986,7 @@ def move_note(db: Session, account_id: int, dek: bytes, uid: str, direction: str
         {"to": to, "from": row.date, "user": account_id, "uid": uid, "now": now(), "limit": NOTES_PER_DAY,
          "text": sealed("text", view["text"]), "prompt": sealed("prompt", view["prompt"]),
          "prompt_ref": sealed("prompt_ref", view["prompt_id"]), "old_text": row.text_enc,
+         "reference": sealed("reference", view["reference"] or None), "old_reference": row.reference_enc,
          "old_prompt": row.prompt_enc, "old_prompt_ref": row.prompt_ref_enc},
     )
     if moved.rowcount == 1 and row.photo_id is not None:
@@ -1008,7 +1038,8 @@ def _day_aad(account_id: int, day: str) -> bytes:
 
 
 def empty_day() -> dict[str, Any]:
-    return {"title": "", "text": "", "tags": [], "values": {}, "cover": None, "cover_crop": None, "written_by": None}
+    return {"title": "", "text": "", "tags": [], "values": {}, "cover": None, "cover_crop": None, "written_by": None,
+            "kind": "", "reference": ""}
 
 
 #: The part of a photo a cover shows: its middle in per mille of the photo, and how far it is zoomed in (100: the photo
@@ -1090,6 +1121,9 @@ def _day_view(day: str, content: dict[str, Any] | None, created: datetime, updat
         "cover_chosen": chosen,
         "cover_crop": shown_crop(content, chosen),
         "written_by": content["written_by"],
+        # The kind of devotional entry the page is (Bible reading, prayer, sermon) and its passage or preacher.
+        "kind": content.get("kind") if content.get("kind") in KINDS else "",
+        "reference": content.get("reference") or "",
         "words": words_in(content["text"]),
         "unreadable": broken,
         "revision": revision,
@@ -1206,7 +1240,7 @@ def merge(content: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
     """The day with the fields of ``patch`` changed; ``values`` is merged one by one, null takes a value back. A cover
     that changes without a crop of its own loses the crop of the one before, and only a photo keeps a crop."""
     out = {**content}
-    for key in ("title", "text", "tags", "written_by", "cover", "cover_crop"):
+    for key in ("title", "text", "tags", "written_by", "cover", "cover_crop", "kind", "reference"):
         if key in patch:
             out[key] = patch[key]
     if "cover" in patch and "cover_crop" not in patch and patch["cover"] != content.get("cover"):
@@ -1241,6 +1275,11 @@ def clean_day_patch(db: Session, account_id: int, day: str, fields: dict[str, An
         patch["cover"] = check_cover(db, account_id, day, fields["cover"])
     if "cover_crop" in fields:
         patch["cover_crop"] = check_cover_crop(fields["cover_crop"])
+    if "kind" in fields:
+        patch["kind"] = check_kind(fields["kind"])
+    if "reference" in fields:
+        patch["reference"] = clean_line(fields["reference"], REFERENCE_MAX, "reference_too_long") \
+            if fields["reference"] else ""
     return patch
 
 
@@ -1343,7 +1382,10 @@ def _draft_aad(account_id: int, day: str) -> bytes:
 def clean_draft(db: Session, account_id: int, day: str, fields: dict[str, Any]) -> dict[str, Any]:
     """What a draft holds: title, text, tags and cover, cleaned and limited like the page itself."""
     draft: dict[str, Any] = {"title": "", "text": "", "tags": [], "cover": None, "cover_crop": None,
-                             "written_by": None, "ai_length": None}
+                             "written_by": None, "ai_length": None, "kind": "", "reference": ""}
+    draft["kind"] = check_kind(fields.get("kind"))
+    if fields.get("reference"):
+        draft["reference"] = clean_line(fields["reference"], REFERENCE_MAX, "reference_too_long")
     if fields.get("title") is not None:
         draft["title"] = clean_line(fields["title"], TITLE_MAX, "title_too_long")
     if fields.get("text") is not None:
@@ -1443,6 +1485,8 @@ def get_draft(db: Session, account_id: int, dek: bytes, day: str) -> dict[str, A
     ai_length = content.get("ai_length") if content.get("ai_length") in ("short", "long") else None
     return {"title": content.get("title", ""), "text": content.get("text", ""), "tags": content.get("tags", []),
             "cover": cover, "cover_crop": crop, "written_by": written_by, "ai_length": ai_length,
+            "kind": content.get("kind") if content.get("kind") in KINDS else "",
+            "reference": content.get("reference") or "",
             "base_revision": row.base_revision, "updated_at": row.updated_at.isoformat(), "auto": bool(row.auto)}
 
 
@@ -1561,7 +1605,50 @@ def _snippet(original: str, places: list[int], start: int, length: int) -> str:
     return ("… " if left > 0 else "") + piece + (" …" if right < len(normal) else "")
 
 
-KIND_ORDER = ("title", "text", "tag", "note", "attachment")
+KIND_ORDER = ("date", "reference", "title", "text", "tag", "note", "attachment")
+
+#: The months as a search may name them, folded: English and German, long and short.
+_MONTHS: dict[int, tuple[str, ...]] = {
+    1: ("january", "jan", "januar", "jänner"), 2: ("february", "feb", "februar"), 3: ("march", "mar", "märz", "maerz"),
+    4: ("april", "apr"), 5: ("may", "mai"), 6: ("june", "jun", "juni"), 7: ("july", "jul", "juli"),
+    8: ("august", "aug"), 9: ("september", "sep", "sept"), 10: ("october", "oct", "oktober", "okt"),
+    11: ("november", "nov"), 12: ("december", "dec", "dezember", "dez"),
+}
+_MONTH_WORDS = {name for names in _MONTHS.values() for name in names}
+
+
+def _date_query(needle: str) -> str | None:
+    """The search as a date may be written, tidied ("Nov 30th, 2026" → "nov 30 2026"), or None when it cannot be one:
+    no digit and no month in it."""
+    tidy = re.sub(r"(\d+)(st|nd|rd|th)\b", r"\1", needle).replace(",", " ")
+    tidy = " ".join(tidy.split())
+    if not tidy or not (re.search(r"\d", tidy) or any(word in _MONTH_WORDS for word in tidy.split())):
+        return None
+    if not re.fullmatch(r"[\w\s./-]+", tidy):
+        return None
+    return tidy
+
+
+@lru_cache(maxsize=4096)
+def _date_forms(iso: str) -> frozenset[str]:
+    """The ways a person may write a day, or the month or year of it: "2026-11-30", "30.11.2026", "11/30", "november
+    2026", "30 nov", "nov 30 2026" and the like, folded."""
+    year, month, day = iso.split("-")
+    y, m, d = int(year), int(month), int(day)
+    forms = {iso, f"{year}-{month}", year}
+    for dd in {day, str(d)}:
+        for mm in {month, str(m)}:
+            forms |= {f"{dd}.{mm}.{year}", f"{dd}.{mm}.", f"{dd}.{mm}", f"{mm}/{dd}/{year}", f"{mm}/{dd}",
+                      f"{dd}/{mm}/{year}", f"{dd}/{mm}", f"{dd}-{mm}-{year}", f"{mm}-{dd}-{year}",
+                      f"{year}/{mm}/{dd}", f"{mm}.{year}", f"{mm}/{year}"}
+    for name in _MONTHS[m]:
+        forms |= {name, f"{name} {y}", f"{name} {d}", f"{d} {name}", f"{d}. {name}", f"{name} {d} {y}",
+                  f"{d} {name} {y}", f"{d}. {name} {y}"}
+    return frozenset(forms)
+
+
+def _date_matches(iso: str, query: str | None) -> bool:
+    return query is not None and query in _date_forms(iso)
 
 
 @dataclass
@@ -1585,17 +1672,30 @@ def _find(value: str, needle: str) -> tuple[int, str, list[int]] | None:
 
 
 def search(db: Session, account_id: int, dek: bytes, query: str) -> dict[str, Any]:
-    """In memory, over this person's own titles, texts, tags, notes and the names of their attachments: everything is
-    sealed on disk, so the database cannot search. Newest first, at most ``SEARCH_RESULTS``."""
+    """In memory, over this person's own titles, texts, tags, notes, the references of entries (a passage such as
+    "John 3:16", so a book name finds it) and the names of their attachments: everything is sealed on disk, so the
+    database cannot search. A search that reads as a date ("2026-11-30", "30.11.2026", "Nov 30", "November 2026")
+    finds the days of that date, once each. Newest first, at most ``SEARCH_RESULTS``."""
     from . import attachments
 
     needle = fold(" ".join(clean_line(query, SEARCH_MAX, "search_too_long").split()))
     if not needle:
         raise error("search_empty", "There is nothing to look for.", 422)
     hits: list[Hit] = []
+    as_date = _date_query(needle)
+    dated: set[str] = set()
     for row in db.execute(select(Day.date, Day.content_enc).where(Day.user_id == account_id)):
         content = _readable_content(account_id, dek, row.date, row.content_enc)
         if content is None:
+            continue
+        reference = content.get("reference") or ""
+        if _date_matches(row.date, as_date):
+            dated.add(row.date)
+            hits.append(Hit(row.date, "date", content["title"] or reference or row.date))
+            continue
+        found = _find(reference, needle)
+        if found:
+            hits.append(Hit(row.date, "reference", reference))
             continue
         # The text is searched, and quoted, as the words a person reads: not the Markdown it is kept as, in which a
         # heading is "## C\#" and a star is "\*".
@@ -1610,10 +1710,22 @@ def search(db: Session, account_id: int, dek: bytes, query: str) -> dict[str, An
             if tags:
                 hits.append(Hit(row.date, "tag", ", ".join(tags)))
     for row in db.execute(select(*_NOTE_COLUMNS).where(Note.user_id == account_id)):
+        if row.date in dated:
+            continue
         try:
             note = vault.open_text(dek, row.text_enc, _note_aad(account_id, row.uid, row.date, "text"))
+            reference = vault.open_text(dek, row.reference_enc, _note_aad(account_id, row.uid, row.date, "reference")) \
+                if row.reference_enc is not None else ""
         except vault.SealError:
             unreadable("notes")
+            continue
+        if _date_matches(row.date, as_date):
+            dated.add(row.date)
+            hits.append(Hit(row.date, "date", reference or note[:80], row.uid))
+            continue
+        found = _find(reference, needle)
+        if found:
+            hits.append(Hit(row.date, "reference", reference, row.uid))
             continue
         found = _find(note, needle)
         if found:

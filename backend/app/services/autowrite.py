@@ -43,10 +43,9 @@ _TIME = re.compile(r"^(?:0[4-9]|1[01]):[0-5]\d$")
 CATCH_UP = timedelta(hours=4)
 
 TEXTS = {
-    "de": "Ein Entwurf für gestern wartet auf dich.",
     "en": "A draft for yesterday is waiting for you.",
 }
-TITLE = "nexdiary"
+TITLE = "devJourney"
 TAG = "auto-draft"
 
 
@@ -185,7 +184,7 @@ def message(language: str, day: str) -> Any:
     """The notice that a draft waits, in the language of each device; it names no day and carries no word of it."""
 
     def for_lang(lang: str) -> push.Message:
-        chosen = "de" if (lang or language or "").split("-")[0].lower() == "de" else "en"
+        chosen = "en"
         return push.Message(title=TITLE, body=TEXTS[chosen], url=f"/tag/{day}/schreiben", desk=f"/tag/{day}/schreiben",
                             tag=TAG)
 

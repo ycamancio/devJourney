@@ -1,6 +1,6 @@
 // Vorlage nexkonten 1.1.0
 /**
- * Every text of the konten module is in the app, in German and English, through the app's own i18n, and the screens
+ * Every text of the konten module is in the app, in English, through the app's own i18n, and the screens
  * show the module's fields in the module's order. Copied once by the module's `tools/sync.py` to
  * `frontend/src/nexkonten.test.ts`; then the app's file. Fill in the places marked APP.
  *
@@ -36,7 +36,6 @@ import {
   suggestUsername,
 } from './vendor/nexkonten/konten'
 import type { AccountCaps, AccountField, ListedAccount, OwnAction } from './vendor/nexkonten/konten'
-import de from './vendor/nexkonten/konten.de.json'
 import en from './vendor/nexkonten/konten.en.json'
 // APP: the app's i18n instance after its set-up (with the module's files merged into the resources and
 // interpolation.defaultVariables: kontenVariables(APP_NAME)).
@@ -50,7 +49,9 @@ import { AuthProvider } from './state/auth'
 import { idle } from './test/wait'
 
 // APP: the app's name as its container is called.
-const APP_NAME = 'nexdiary'
+const APP_NAME = 'devJourney'
+// The name under the hood, for the environment variables (NEXDIARY_SETUP_TOKEN), as the app's i18n sets it.
+const APP_SLUG = 'nexdiary'
 // APP: the fields each screen of the app shows, top to bottom, by the module's field names (screenFields).
 const APP_SCREENS: Partial<Record<keyof typeof SCREENS, readonly string[]>> = {
   setup: SCREENS.setup,
@@ -72,7 +73,7 @@ type Shown = { root: HTMLElement; unmount: () => void }
 /** The operator, with a password and an authenticator, speaking German. */
 const OPERATOR = {
   id: 1, name: 'robin', display_name: 'Robin', role: 'operator', sign_in: 'password', has_password: true, email: 'robin@example.com',
-  email_confirmed: true, language: 'de', two_factor: true, totp: true, passkeys: 0, two_factor_recovery_left: 10, factor_state: 'active',
+  email_confirmed: true, language: 'en', two_factor: true, totp: true, passkeys: 0, two_factor_recovery_left: 10, factor_state: 'active',
   avatar: null, version: '0.12.0', whats_new_seen: '0.12.0', session_stage: 'full', second_factor_required: false, mail: true, mail_links: true,
   passkeys_allowed: true, min_password: 12, ai_allowed: true, immich_allowed: true, last_seen_at: null, created_at: '2026-10-01T10:00:00Z',
   profile: { palette: 'salbei', mode: 'light', layout: 'page', quick_start: true, journal: 'blog', timezone: 'Europe/Berlin', timezone_source: 'manual', ai: true, notify_login: true },
@@ -170,7 +171,7 @@ const APP_BUTTON_WORDS: Partial<Record<keyof typeof BUTTONS, string>> = {
 // blocking), and the app's own buttons and boxes in the dialog "Manage" at their places (OwnAction: storageLimit,
 // handOver, "AI allowed"), exactly as the app passes them to accountActions.
 const APP_CAPS: AccountCaps = SHOWN_CAPS
-// Since konten 1.1.0 "KI erlaubt" and "Immich erlaubt" are the module's rights (`capsOf`): nexdiary has no own
+// Since konten 1.1.0 "AI allowed" and "Immich allowed" are the module's rights (`capsOf`): nexdiary has no own
 // buttons or boxes left.
 const APP_OWN: readonly OwnAction[] = []
 
@@ -196,7 +197,7 @@ describe("nexdiary keeps the list of 0.12.0 in the module's dialog", () => {
   it('takes nothing away: role, providers, the second factor, signing out, blocking, deleting, the link for a password', () => {
     expect(APP_CAPS).toMatchObject({ rename: true, roles: true, emailRemove: true, resetLink: true, factorReset: true, signOut: true, unlink: true, blocking: true, remove: true })
     // Since konten 1.1.0 a deleted account comes back within 30 days, and nexdiary has a storage limit per account,
-    // "KI erlaubt" and "Immich erlaubt" (the module's table of features).
+    // "AI allowed" and "Immich allowed" (the module's table of features).
     expect(APP_CAPS).toMatchObject({ restore: true, storageLimit: true, ai: true, immich: true })
   })
 
@@ -234,8 +235,8 @@ function leaves(tree: Tree, prefix = ''): [string, string][] {
 }
 
 // Every value a text of the module asks for (since 0.3.10 also name, day and providers, the words of 0.3.9).
-const values = { username: 'kim', email: 'kim@example.com', provider: 'Pocket ID', name: 'Kim', day: '25.11.2026', providers: 'Pocket ID, Entra', address: 'https://notes.example.com', used: '1 GB', limit: '5 GB', things: 'Notizen', thingsDative: 'Notizen', variable: 'NEXAPP_TRUSTED_PROXIES', networks: '0.0.0.0/0', proxy: '172.18.0.2', proxies: '172.18.0.0/16', trusts: 'Der Anbieter prüft den zweiten Faktor selbst' }
-const fill: Record<string, string | number> = { ...kontenVariables(APP_NAME), ...values }
+const values = { username: 'kim', email: 'kim@example.com', provider: 'Pocket ID', name: 'Kim', day: '25.11.2026', providers: 'Pocket ID, Entra', address: 'https://notes.example.com', used: '1 GB', limit: '5 GB', things: 'Notes', thingsDative: 'Notes', variable: 'NEXAPP_TRUSTED_PROXIES', networks: '0.0.0.0/0', proxy: '172.18.0.2', proxies: '172.18.0.0/16', trusts: 'The provider checks the second factor itself' }
+const fill: Record<string, string | number> = { ...kontenVariables(APP_SLUG), app: APP_NAME, ...values }
 /** Plural keys (``days_one``, ``recoveryLeft_other``) are asked by their base with a count that picks them. */
 const PLURAL = /_(one|other)$/
 const COUNTS: Record<string, number> = { one: 1, other: 5 }
@@ -252,7 +253,7 @@ function labelled(root: HTMLElement, field: AccountField): HTMLElement {
 }
 
 async function shown(screen: keyof typeof SCREENS): Promise<Shown> {
-  await i18n.changeLanguage('de')
+  await i18n.changeLanguage('en')
   const render = APP_RENDER[screen]
   if (!render) throw new Error(`APP_RENDER.${screen} is missing`)
   return render()
@@ -312,7 +313,7 @@ function checkButtons(root: HTMLElement, where: string): number {
 }
 
 describe('the konten texts', () => {
-  for (const [language, tree] of [['de', de], ['en', en]] as const) {
+  for (const [language, tree] of [['en', en]] as const) {
     it(`are all in the app in ${language}, word for word`, async () => {
       await i18n.changeLanguage(language)
       for (const [key, text] of leaves(tree as Tree)) {
@@ -361,18 +362,18 @@ describe('the konten pages (since 0.3.6)', () => {
   })
 
   it("title every part with the module's texts", async () => {
-    await i18n.changeLanguage('de')
-    expect(i18n.t('account.sessions')).toBe('Angemeldete Geräte')
-    expect(i18n.t('account.signOutEverywhere')).toBe('Überall sonst abmelden')
-    expect(i18n.t('account.stateOff')).toBe('Aus')
-    expect(i18n.t('account.pictureUpload')).toBe('Profilbild hochladen')
+    await i18n.changeLanguage('en')
+    expect(i18n.t('account.sessions')).toBe('Signed-in devices')
+    expect(i18n.t('account.signOutEverywhere')).toBe('Sign out everywhere else')
+    expect(i18n.t('account.stateOff')).toBe('Off')
+    expect(i18n.t('account.pictureUpload')).toBe('Upload a profile picture')
     for (const page of Object.values(PAGES)) {
       for (const part of page.parts) {
         const rules = 'rules' in part ? [part.rules] : []
         for (const key of [part.title, ...part.buttons, ...rules]) expect(i18n.exists(key), key).toBe(true)
       }
     }
-    expect(i18n.t(PAGES.profile.saveButton)).toBe('Speichern')
+    expect(i18n.t(PAGES.profile.saveButton)).toBe('Save')
   })
 })
 
@@ -417,7 +418,7 @@ describe('the profile saves with one button (since 0.3.7)', () => {
       for (const field of PAGES.profile.saveFields) {
         const input = labelled(root, field)
         fireEvent.focus(input)
-        fireEvent.change(input, { target: { value: field === 'email' ? 'neu@example.com' : 'neu' } })
+        fireEvent.change(input, { target: { value: field === 'email' ? 'neu@example.com' : 'new' } })
         fireEvent.focusOut(input)
         fireEvent.blur(input)
       }
@@ -442,7 +443,7 @@ describe('every button of the account pages has its kind and symbol (since 0.3.8
   for (const [screen, render] of screens) {
     it(`${screen}: kind and symbol as BUTTONS says, no button without them`, async () => {
       if (!render) throw new Error(`no render for ${screen}`)
-      await i18n.changeLanguage('de')
+      await i18n.changeLanguage('en')
       const { root, unmount } = await render()
       try {
         const words = new Map<string, keyof typeof BUTTONS>()
@@ -472,7 +473,7 @@ describe('the box Password says when it was changed last (since 0.3.10)', () => 
   it('shows "Last changed on …" or that it is not known, on the page "Security"', async () => {
     const render = APP_PAGE_RENDER.security
     if (!render) throw new Error('APP_PAGE_RENDER.security is missing')
-    await i18n.changeLanguage('de')
+    await i18n.changeLanguage('en')
     const { root, unmount } = await render()
     try {
       const text = (root.textContent ?? '').replace(/\s+/g, ' ')
@@ -508,7 +509,7 @@ describe('the account list and its dialog "Manage" (since 0.3.9)', () => {
   it('shows one row per account with "Manage", and the dialog with its groups in order, every button as BUTTONS says', async () => {
     const render = APP_ACCOUNTS_RENDER.list
     if (!render) throw new Error('APP_ACCOUNTS_RENDER.list is missing')
-    await i18n.changeLanguage('de')
+    await i18n.changeLanguage('en')
     const { root, unmount } = await render()
     try {
       expect(checkButtons(root, 'list'), 'list: no button of BUTTONS found').toBeGreaterThan(0)

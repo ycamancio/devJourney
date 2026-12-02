@@ -1,5 +1,5 @@
 /**
- * The about page with the shared module updates: the operator sees the card "Aktualisierungen" with the state and
+ * The about page with the shared module updates: the operator sees the card "Updates" with the state and
  * the sentence on what goes out (the question to GitHub and what else nexdiary calls by itself); a member sees the
  * own version only, no card, and the page never asks for the state (U15). Every request names its tab. The row "Was ist
  * neu" comes from the shared module wasneu (the newest text up to the running version).
@@ -14,7 +14,7 @@ import { idle } from '../test/wait'
 import { AboutArea } from './AboutPage'
 
 const me: Me = {
-  id: 1, name: 'jule', display_name: 'Jule', role: 'operator', sign_in: 'password', email: 'jule@example.com', language: 'de',
+  id: 1, name: 'jule', display_name: 'Jule', role: 'operator', sign_in: 'password', email: 'jule@example.com', language: 'en',
   two_factor: true, totp: true, passkeys: 0, two_factor_recovery_left: 8, avatar: null, version: '0.1.0', whats_new_seen: '0.1.0',
   session_stage: 'full', mail: true, mail_links: true,
   profile: { palette: 'salbei', mode: 'light', layout: 'page', quick_start: true, journal: 'blog', timezone: 'Europe/Berlin', timezone_source: 'browser', ai: true },
@@ -25,7 +25,7 @@ vi.mock('../state/auth', () => ({ useAuth: () => auth }))
 const ABOUT = { version: '0.12.0', license: 'AGPL-3.0', repo_url: 'https://github.com/DerKezorm/nexdiary', releases_url: 'https://github.com/DerKezorm/nexdiary/releases', project_url: '' }
 const STATE = { update_check: true, checked: true, latest: 'v0.13.0', newer: true, checked_at: '2026-11-26T09:12:00Z', release_url: 'https://github.com/DerKezorm/nexdiary/releases/tag/v0.13.0', hidden: false }
 
-const ENTRY = { version: '0.12.0', language: 'de', lead: 'Neu.', sections: [{ title: 'Teil', where: 'Mein Konto › Profil', body: 'Text.', link: null, operator: false }], smallTitle: 'Außerdem', small: [] }
+const ENTRY = { version: '0.12.0', language: 'en', lead: 'Neu.', sections: [{ title: 'Teil', where: 'Mein Konto › Profil', body: 'Text.', link: null, operator: false }], smallTitle: 'Also', small: [] }
 const NEWS = { version: '0.12.0', seen: '0.12.0', unread: [], more: false, current: ENTRY, earlier: true }
 
 let calls: { url: string; method: string; tab: string | null }[] = []
@@ -55,7 +55,7 @@ async function show(): Promise<void> {
 }
 
 beforeEach(async () => {
-  await changeLanguage('de', false)
+  await changeLanguage('en', false)
   auth.me = me
   serve()
 })
@@ -69,13 +69,13 @@ afterEach(() => {
 it('shows the operator the state and says what goes out, the question and the other calls', async () => {
   await show()
   expect(box.textContent).toContain('0.12.0')
-  expect(box.textContent).toContain('Version 0.13.0 ist erschienen')
+  expect(box.textContent).toContain('Version 0.13.0 is out')
   expect(box.textContent).toContain('api.github.com')
-  expect(box.textContent).toContain('Von sich aus ruft nexdiary außerdem: die Mitteilungsdienste der Browser für Erinnerungen')
+  expect(box.textContent).toContain("By itself nexdiary also calls: the browsers' push services for reminders")
   expect(box.textContent).not.toContain('einzige Ruf')
   expect(calls.some((call) => call.url === '/api/about/updates')).toBe(true)
-  expect(box.querySelector('[data-testid="about-whats-new"]')?.textContent).toBe('Neu in nexdiary 0.12.0')
-  expect(calls.some((call) => call.url === '/api/whats-new?language=de')).toBe(true)
+  expect(box.querySelector('[data-testid="about-whats-new"]')?.textContent).toBe('New in nexdiary 0.12.0')
+  expect(calls.some((call) => call.url === '/api/whats-new?language=en')).toBe(true)
   expect(calls.every((call) => call.tab?.startsWith('tab-'))).toBe(true)
 })
 
@@ -84,7 +84,7 @@ it('shows a member the own version and nothing of the check, and never asks for 
   await show()
   expect(box.textContent).toContain('0.12.0')
   expect(box.textContent).not.toContain('0.13.0')
-  expect(box.textContent).not.toContain('Aktualisierungen')
-  expect(box.textContent).not.toContain('Einmal am Tag nachsehen')
+  expect(box.textContent).not.toContain('Updates')
+  expect(box.textContent).not.toContain('Check once a day')
   expect(calls.map((call) => call.url).filter((url) => url.startsWith('/api/about'))).toEqual(['/api/about'])
 })

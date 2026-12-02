@@ -49,7 +49,7 @@ def configure() -> None:
 
     # Without the background (the tests) a letter waits for the next round instead of a thread of its own.
     runner = None if get_settings().disable_background else (lambda: run_due())
-    nexpost.configure(nexpost.AppConfig(app_name="nexdiary", display_name="nexdiary", logo=_logo(),
+    nexpost.configure(nexpost.AppConfig(app_name="nexdiary", display_name="devJourney", logo=_logo(),
                                         logger_name="nexdiary.mail", outbox_runner=runner))
 
 

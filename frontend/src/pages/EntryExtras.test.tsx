@@ -123,14 +123,14 @@ describe('the family question of the day', () => {
   it('shows nothing at all when the server gives nothing (not answered then)', async () => {
     await entry()
     expect(box.querySelector('[data-family-day]')).toBeNull()
-    expect(box.textContent).not.toContain('Familienfrage')
+    expect(box.textContent).not.toContain('Family question')
   })
 
   it('shows it also on a day without a page', async () => {
     day = null
     family = CARD
     await entry()
-    expect(box.textContent).toContain('Diesen Tag gibt es nicht.')
+    expect(box.textContent).toContain('This day does not exist.')
     expect(box.querySelector('[data-family-day]')).not.toBeNull()
   })
 })
@@ -142,35 +142,35 @@ describe('deleting the page', () => {
       { id: 3, name: 'ruth', display_name: 'Oma Ruth', avatar: null, with_values: false, with_notes: false, heart: null },
     ]
     await entry()
-    await act(async () => button('Seite löschen')!.click())
+    await act(async () => button('Delete page')!.click())
     await idle()
     const dialog = document.querySelector('[role=dialog]')!
-    expect(dialog.textContent).toContain('Titel, Text, Tags und Werte dieses Tages gehen verloren.')
-    expect(dialog.querySelector('[data-delete-shared]')!.textContent).toBe('Geteilt ist der Tag dann nicht mehr: Tom und Oma Ruth sehen ihn nicht mehr.')
-    await act(async () => button('Abbrechen')!.click())
+    expect(dialog.textContent).toContain('The title, text, tags and values of this day are lost. Your notes and the photos of the day stay; only pictures you uploaded just for the text go with it.')
+    expect(dialog.querySelector('[data-delete-shared]')!.textContent).toBe('The day is no longer shared then: Tom and Oma Ruth will not see it any more.')
+    await act(async () => button('Cancel')!.click())
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
-    await act(async () => button('Seite löschen')!.click())
-    await act(async () => button('Löschen')!.click())
+    await act(async () => button('Delete page')!.click())
+    await act(async () => button('Delete')!.click())
     await idle()
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([`/api/days/${DATE}`])
-    expect(box.textContent).toContain('Diesen Tag gibt es nicht.')
+    expect(box.textContent).toContain('This day does not exist.')
   })
 
   it('leads back to "Today" when the page of today was deleted', async () => {
     todayDate = DATE
     await entry()
-    await act(async () => button('Seite löschen')!.click())
+    await act(async () => button('Delete page')!.click())
     await idle()
     expect(document.querySelector('[data-delete-shared]')).toBeNull()
-    await act(async () => button('Löschen')!.click())
+    await act(async () => button('Delete')!.click())
     await idle()
     expect(box.querySelector('[data-landed]')!.getAttribute('data-landed')).toBe('/')
-    expect(box.querySelector('[data-landed]')!.textContent).toBe('{"notice":"Seite gelöscht. Deine Notizen sind noch da."}')
+    expect(box.querySelector('[data-landed]')!.textContent).toBe('{"notice":"Page deleted. Your notes are still there."}')
   })
 
   it('is not offered for a locked day', async () => {
     day = page({ locked: true, locked_at: '2026-10-07T10:00:00+00:00' })
     await entry()
-    expect(button('Seite löschen')).toBeUndefined()
+    expect(button('Delete page')).toBeUndefined()
   })
 })

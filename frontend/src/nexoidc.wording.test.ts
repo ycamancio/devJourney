@@ -1,6 +1,6 @@
 // Vorlage nexoidc 1.2.0
 /**
- * Every text of the oidc module is in the app, in German and English, through the app's
+ * Every text of the oidc module is in the app, in English, through the app's
  * own i18n. Fill in the places marked APP.
  *
  * The module's own tests already check the wording files word for word; this test checks that the
@@ -9,16 +9,15 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { oidcVariables, oidcWording, type OidcWording } from './vendor/nexoidc/oidc'
-import de from './vendor/nexoidc/oidc.de.json'
+import { oidcWording, type OidcWording } from './vendor/nexoidc/oidc'
 import en from './vendor/nexoidc/oidc.en.json'
 import i18n from './i18n'
 
 // APP: the name of the app as it appears in the texts.
-const APP_NAME = 'nexdiary'
+const APP_NAME = 'devJourney'
 // APP: the slug the authentik button gives the app (the server's app_name), only if it is not the name in small
 // letters; the app sets the same through oidcVariables in its i18n (since 1.0.12).
-const APP_SLUG = oidcVariables(APP_NAME).slug
+const APP_SLUG = 'nexdiary'
 // APP: true for the apps with one account (nexcrate, nexsift); the app merges the files through oidcWording.
 const SINGLE_ACCOUNT = false
 // APP: false for the apps without invitations (nexdeck, nexsift, nexcrate; since 1.0.12).
@@ -39,7 +38,7 @@ function leaves(tree: Tree, prefix = ''): [string, string][] {
 const values = { name: 'N', count: 2, only: 1, status: 403, address: 'https://app.example.com' }
 
 describe('the oidc texts', () => {
-  for (const [language, tree] of [['de', de], ['en', en]] as const) {
+  for (const [language, tree] of [['en', en]] as const) {
     it(`are all in the app in ${language}, word for word, with the app's name`, async () => {
       await i18n.changeLanguage(language)
       for (const [key, text] of leaves(oidcWording(tree, WORDING))) {

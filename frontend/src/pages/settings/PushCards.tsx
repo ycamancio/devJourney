@@ -105,7 +105,7 @@ function Preview({ title, time, text, id }: { title: string; time: string; text:
         <LogoMark size={36} />
         <div className="min-w-0 text-sm">
           <div className="flex justify-between gap-3">
-            <span className="font-semibold">nexdiary</span>
+            <span className="font-semibold">devJourney</span>
             <span className="text-xs text-[var(--nexui-text-muted)]">{time}</span>
           </div>
           <p className="m-0 text-[var(--nexui-text-muted)]">{text}</p>

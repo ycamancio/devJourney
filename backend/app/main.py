@@ -53,6 +53,7 @@ from .routers import (
 from .routers import avatars as avatars_router
 from .routers import backups as backups_router
 from .routers import connections as connections_router
+from .routers import hermes as hermes_router
 from .routers import locales as locales_router
 from .routers import logs as logs_router
 from .routers import mail as mail_router
@@ -92,7 +93,7 @@ ROUTERS = [
     health, about, locales_router, logs_router, auth, totp_router, oidc, invites, settings_router, backups_router,
     avatars_router, apitokens, v1_router, diary, photos, attachments, sharing, ai, prompts, immich, push, passkeys,
     stats, resets, templates, capsules, family, review, book, server_router, mail_router,
-    connections_router, mcp, ki, verbinden, elsewhere,
+    connections_router, mcp, ki, verbinden, elsewhere, hermes_router,
 ]
 
 
@@ -240,7 +241,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="nexdiary",
+    title="devJourney",
     version=__version__,
     lifespan=lifespan,
     docs_url="/api/docs" if get_settings().api_docs else None,
@@ -313,7 +314,7 @@ for module in ROUTERS:
 # "What's new" from the shared module (vendor/nexwasneu): the texts of every version in the package (whatsnew/), so the
 # image carries them; the banner after an update, the row on "About" and the history ask these routes.
 nexwasneu.configure(nexwasneu.AppConfig(app_name="nexdiary", version=lambda: __version__,
-                                        folder=Path(__file__).parent / "whatsnew", languages=("de", "en")))
+                                        folder=Path(__file__).parent / "whatsnew", languages=("en",)))
 app.include_router(wasneu_api.router(viewer=whats_new_viewer))
 
 # The shared sign-in module learns who it runs in before the first request (vendor/nexoidc).

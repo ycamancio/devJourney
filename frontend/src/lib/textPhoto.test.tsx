@@ -108,7 +108,7 @@ describe('showing a photo in the text', () => {
       img.dispatchEvent(new Event('error'))
     })
     expect(out.querySelector('img')).toBeNull()
-    expect(out.querySelector('.diary-photo-gone')?.textContent).toContain('Dieses Foto gibt es nicht mehr.')
+    expect(out.querySelector('.diary-photo-gone')?.textContent).toContain('This photo is gone.')
     expect(out.querySelector('figcaption')?.textContent).toBe('Verloren')
   })
 
@@ -236,7 +236,7 @@ describe('a cut photo in the text', () => {
 
   it('names a photo without a caption for the big view', () => {
     const out = show(<Markdown text={`![](photo:${ID})`} />)
-    expect(out.querySelector('figure button')?.getAttribute('aria-label')).toBe('Foto groß ansehen')
+    expect(out.querySelector('figure button')?.getAttribute('aria-label')).toBe('View photo large')
   })
 
   it('keeps the cut when it tames a long text, in the canonical form, and drops what is not one', () => {

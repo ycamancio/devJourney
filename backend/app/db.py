@@ -45,7 +45,7 @@ _settings.data_dir.mkdir(parents=True, exist_ok=True)
 BUSY_SECONDS = 15
 
 #: The version of the schema the models describe.
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 20
 
 
 def _v2_diary(connection: Connection) -> None:
@@ -427,6 +427,37 @@ def _v18_attachments(connection: Connection) -> None:
         connection.exec_driver_sql(statement)
 
 
+def _v19_devotionals(connection: Connection) -> None:
+    """Version 19: the diary becomes a devotional journal. Every entry has a kind (Bible reading, prayer, sermon) and
+    a sealed reference; an account may keep its own Hermes access to read photographed entries. Written out as it
+    stood then, not taken from the models."""
+    for statement in (
+        "ALTER TABLE notes ADD COLUMN kind VARCHAR(16) DEFAULT '' NOT NULL",
+        "ALTER TABLE notes ADD COLUMN reference_enc BLOB",
+        (
+            "CREATE TABLE hermes_access ( account_id INTEGER NOT NULL, model VARCHAR(200) NOT NULL, "
+            "key_enc TEXT NOT NULL, updated_at DATETIME NOT NULL, PRIMARY KEY (account_id), "
+            "FOREIGN KEY(account_id) REFERENCES users (id) ON DELETE CASCADE )"
+        ),
+    ):
+        connection.exec_driver_sql(statement)
+
+
+def _v20_photo_readings(connection: Connection) -> None:
+    """Version 20: every photo read with a person's own OpenRouter key is counted, with its tokens and what it cost,
+    for the page "Photo readings". Written out as it stood then, not taken from the models."""
+    for statement in (
+        (
+            "CREATE TABLE photo_readings ( id INTEGER NOT NULL, account_id INTEGER NOT NULL, at DATETIME NOT NULL, "
+            "model VARCHAR(200) NOT NULL, ok BOOLEAN NOT NULL, prompt_tokens INTEGER NOT NULL, "
+            "completion_tokens INTEGER NOT NULL, cost FLOAT, milliseconds INTEGER NOT NULL, PRIMARY KEY (id), "
+            "FOREIGN KEY(account_id) REFERENCES users (id) ON DELETE CASCADE )"
+        ),
+        "CREATE INDEX ix_photo_readings_account_id ON photo_readings (account_id)",
+    ):
+        connection.exec_driver_sql(statement)
+
+
 #: ``MIGRATIONS[n]`` brings a database from version ``n - 1`` to ``n``. Version 1 is the first schema; it has no step.
 def _has_column(connection: Connection, table: str, column: str) -> bool:
     rows = connection.exec_driver_sql(f'PRAGMA table_info("{table}")').all()
@@ -694,6 +725,7 @@ MIGRATIONS: dict[int, Callable[[Connection], None]] = {
     8: _v8_security, 9: _v9_recovery, 10: _v10_nights_and_locks, 11: _v11_automatic_writing,
     12: _v12_text_photos, 13: _v13_writing_templates, 14: _v14_time_capsules, 15: _v15_family_question,
     16: _v16_capsule_photos, 17: _v17_sign_in_providers, 18: _v18_attachments,
+    19: _v19_devotionals, 20: _v20_photo_readings,
 }
 
 # No pool with an upper bound: with the default pool the sixteenth concurrent request would block the event

@@ -39,7 +39,7 @@ vi.mock('../state/auth', () => ({
   },
 }))
 
-const DAY = { date: '2026-10-05', title: 'Ein Tag', excerpt: 'Text', tags: [], cover: 'illu:baum.abend.herbst', written_by: 'self', first_value: null, shared_with: [], unreadable: false }
+const DAY = { date: '2026-10-05', title: 'Ein day', excerpt: 'Text', tags: [], cover: 'illu:baum.abend.herbst', written_by: 'self', first_value: null, shared_with: [], unreadable: false }
 
 type Call = { method: string; url: string; body: Record<string, unknown> | undefined }
 let calls: Call[] = []
@@ -98,23 +98,23 @@ describe('the switch between blog and timeline', () => {
   it('shows the look in use, named for whoever cannot see the icons', async () => {
     await show()
     const group = box.querySelector('[data-look-switch]')!
-    expect(group.getAttribute('aria-label')).toBe('Ansicht')
+    expect(group.getAttribute('aria-label')).toBe('View')
     expect(pill('Blog').getAttribute('aria-pressed')).toBe('true')
-    expect(pill('Zeitleiste').getAttribute('aria-pressed')).toBe('false')
-    expect(pill('Zeitleiste').getAttribute('title')).toBe('Zeitleiste')
+    expect(pill('Timeline').getAttribute('aria-pressed')).toBe('false')
+    expect(pill('Timeline').getAttribute('title')).toBe('Timeline')
   })
 
   it('switches at once, keeps the choice with the account, and shows the other look', async () => {
     await show()
     // The blog has the day as a large card, the timeline puts it under the name of its month.
     expect(box.querySelector('section h2')).toBeNull()
-    await act(async () => pill('Zeitleiste').click())
+    await act(async () => pill('Timeline').click())
     await idle()
     expect(calls.filter((call) => call.url === '/api/me/preferences').map((call) => call.body)).toEqual([{ journal: 'timeline' }])
     expect(auth.me.profile.journal).toBe('timeline')
-    expect(pill('Zeitleiste').getAttribute('aria-pressed')).toBe('true')
+    expect(pill('Timeline').getAttribute('aria-pressed')).toBe('true')
     expect(pill('Blog').getAttribute('aria-pressed')).toBe('false')
-    expect(box.textContent).toContain('Oktober 2026')
+    expect(box.textContent).toContain('October 2026')
     await act(async () => pill('Blog').click())
     await idle()
     expect(auth.me.profile.journal).toBe('blog')
@@ -129,7 +129,7 @@ describe('the switch between blog and timeline', () => {
   it('puts the choice right when the server refuses it', async () => {
     refuse = true
     await show()
-    await act(async () => pill('Zeitleiste').click())
+    await act(async () => pill('Timeline').click())
     await idle()
     expect(auth.me.profile.journal).toBe('blog')
     expect(pill('Blog').getAttribute('aria-pressed')).toBe('true')

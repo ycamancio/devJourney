@@ -11,7 +11,6 @@ import type { Profile } from '../api/client'
 import type { ReviewTeaser as Teaser } from '../api/review'
 import '../i18n'
 import { changeLanguage } from '../i18n'
-import { TodayPage } from '../pages/TodayPage'
 import { idle } from '../test/wait'
 import { ReviewTeaser } from './ReviewTeaser'
 
@@ -88,8 +87,8 @@ const strip = () => box.querySelector('[data-review-teaser]')
 describe('the strip', () => {
   it('shows last week with its seven days and leads to it', async () => {
     await show(<ReviewTeaser />)
-    expect(strip()!.textContent).toContain('Rückblick')
-    expect(strip()!.textContent).toContain('Deine letzte Woche, 2 von 7 Tagen')
+    expect(strip()!.textContent).toContain('Looking back')
+    expect(strip()!.textContent).toContain('Your last week, 2 of 7 days')
     expect(strip()!.querySelector('a')!.getAttribute('href')).toBe('/rueckblick/woche/2026-09-28')
     expect(strip()!.querySelectorAll('.border-dashed')).toHaveLength(5)
   })
@@ -97,7 +96,7 @@ describe('the strip', () => {
   it('shows last month by its name', async () => {
     teaser = MONTH
     await show(<ReviewTeaser />)
-    expect(strip()!.textContent).toContain('Dein September, 12 Tage')
+    expect(strip()!.textContent).toContain('Your September, 12 days')
     expect(strip()!.querySelector('a')!.getAttribute('href')).toBe('/rueckblick/monat/2026-09-01')
   })
 
@@ -109,7 +108,7 @@ describe('the strip', () => {
 
   it('goes with the X for that week and comes back for the next one', async () => {
     await show(<ReviewTeaser />)
-    await act(async () => strip()!.querySelector<HTMLButtonElement>('button[aria-label="Rückblick ausblenden"]')!.click())
+    await act(async () => strip()!.querySelector<HTMLButtonElement>('button[aria-label="Hide the look back"]')!.click())
     expect(strip()).toBeNull()
     act(() => root.unmount())
     box.remove()
@@ -129,20 +128,8 @@ describe('the strip', () => {
     vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked, removeItem: blocked })
     await show(<ReviewTeaser />)
     expect(strip()).not.toBeNull()
-    await act(async () => strip()!.querySelector<HTMLButtonElement>('button[aria-label="Rückblick ausblenden"]')!.click())
+    await act(async () => strip()!.querySelector<HTMLButtonElement>('button[aria-label="Hide the look back"]')!.click())
     expect(strip()).toBeNull()
   })
 })
 
-describe('on Today', () => {
-  it.each(['page', 'columns', 'chat'] as const)('stands in its place in the layout %s', async (layout) => {
-    me.profile = { ...me.profile, layout }
-    await show(<TodayPage now={new Date(2026, 9, 6, 19, 30)} />)
-    const found = strip()!
-    expect(found).not.toBeNull()
-    if (layout === 'page') expect(found.previousElementSibling?.tagName).toBe('HEADER')
-    if (layout === 'columns') expect(found.parentElement?.tagName).toBe('ASIDE')
-    if (layout === 'columns') expect(found.parentElement?.firstElementChild).toBe(found)
-    if (layout === 'chat') expect(found.nextElementSibling?.id ?? found.nextElementSibling?.querySelector('#aufschreiben')?.id).toBeTruthy()
-  })
-})

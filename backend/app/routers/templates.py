@@ -6,7 +6,7 @@ revision it was read at: a list changed elsewhere in between is refused (409) an
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
@@ -38,6 +38,8 @@ class TemplatesIn(Strict):
     templates: list[TemplateIn] = Field(max_length=service.MAX_TEMPLATES)
     default: str | None = Field(default=None, max_length=32)
     revision: int = Field(strict=True, ge=service.NO_ROW, le=2**31)
+    #: "template" or "free": how the person writes a page. Left out: as it was.
+    mode: Literal["template", "free"] | None = None
 
 
 @router.get("", summary="The own templates for the pages, the default one, and the revision they stand at")
@@ -48,4 +50,4 @@ def read(account: Account, db: DbSession) -> dict[str, Any]:
 @router.put("", summary="Replace the templates and the default, onto the revision that was read")
 def save(payload: TemplatesIn, account: Account, db: DbSession) -> dict[str, Any]:
     return service.save(db, account.id, vault.dek_for(account.id), [entry.model_dump() for entry in payload.templates],
-                          payload.default, payload.revision)
+                          payload.default, payload.revision, payload.mode)

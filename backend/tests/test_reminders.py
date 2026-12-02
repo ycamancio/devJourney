@@ -66,7 +66,7 @@ def test_the_reminder_comes_once_at_the_persons_own_time(client: TestClient, acc
     assert reminders.run_once(datetime(2026, 10, 8, 18, 30, tzinfo=UTC)) == 1
     assert len(push_service.received) == 2
     message = push_service.received[0].message
-    assert message["body"].startswith("Wie war dein Tag?") or message["body"].startswith("How was your day?")
+    assert message["body"].startswith("How was your day?")
     assert (message["url"], message["desk"], message["tag"]) == ("/schnell", "/", "reminder")
 
 
@@ -233,18 +233,17 @@ def test_switching_it_on_after_its_time_does_not_remind_at_once(client: TestClie
 
 def test_the_question_of_the_day_comes_along_only_when_chosen(client: TestClient, account: Account,
                                                               push_service: FakePushService, at: Setter) -> None:
-    client.put("/api/me/language", json={"language": "de"})
     for group in prompts.SET_IDS:
         assert client.put(f"/api/prompts/sets/{group}", json={"on": False}).status_code == 200
-    assert client.post("/api/prompts/own", json={"text": "Wofür war heute Zeit?"}).status_code == 201
+    assert client.post("/api/prompts/own", json={"text": "What was there time for today?"}).status_code == 201
     ready(client, push_service, with_prompt=False)
     reminders.run_once(datetime(2026, 10, 7, 18, 30, tzinfo=UTC))
     client.put("/api/me/reminder", json={"with_prompt": True})
     reminders.run_once(datetime(2026, 10, 8, 18, 30, tzinfo=UTC))
-    assert push_service.bodies() == ["Wie war dein Tag?", "Wie war dein Tag? Heute gefragt: Wofür war heute Zeit?"]
+    assert push_service.bodies() == ["How was your day?", "How was your day? Today's question: What was there time for today?"]
 
 
-def test_each_device_hears_it_in_its_own_language(client: TestClient, account: Account,
+def test_every_device_hears_it_in_english(client: TestClient, account: Account,
                                                   push_service: FakePushService, at: Setter) -> None:
     ready(client, push_service, with_prompt=False)
     english = push_service.device()
@@ -256,7 +255,7 @@ def test_each_device_hears_it_in_its_own_language(client: TestClient, account: A
     reminders.run_once(datetime(2026, 10, 7, 18, 30, tzinfo=UTC))
     by_device = {came.device: came.message["body"] for came in push_service.received}
     assert by_device[english.endpoint.rsplit("/", 1)[-1]] == "How was your day?"
-    assert by_device[german.endpoint.rsplit("/", 1)[-1]] == "Wie war dein Tag?"
+    assert by_device[german.endpoint.rsplit("/", 1)[-1]] == "How was your day?", "German is no longer shipped"
 
 
 def test_the_choice_is_checked_and_kept_with_the_profile(client: TestClient, account: Account, at: Setter) -> None:
@@ -277,7 +276,7 @@ def test_the_choice_is_checked_and_kept_with_the_profile(client: TestClient, acc
 
 #: Friday 9 October 2026 at 18:00: the week began on Monday the 5th.
 FRIDAY = datetime(2026, 10, 9, 18, 0, tzinfo=UTC)
-ONE_PAGE = "Noch 1 Eintrag für dein Wochenziel."
+ONE_PAGE = "1 more entry for your weekly goal."
 
 
 def danger(client: TestClient, fake: FakePushService, goal: int = 3, **reminder: object) -> None:
@@ -291,8 +290,8 @@ def wrote(client: TestClient, *days: str) -> None:
         assert client.put(f"/api/days/{day}", json={"text": "ein Eintrag"}).status_code == 200, day
 
 
-def say(body: str, de: str, en: str) -> bool:
-    return body in (de, en)
+def say(body: str, en: str) -> bool:
+    return body == en
 
 
 def test_the_goal_reminder_is_off_from_the_start_and_checked(client: TestClient, account: Account) -> None:
@@ -314,7 +313,7 @@ def test_without_the_switch_nothing_is_said_of_the_goal_even_in_danger(client: T
     # With the daily reminder on, the daily words come, not the goal's.
     assert client.put("/api/me/reminder", json={"mode": "daily"}).status_code == 200
     assert reminders.run_once(FRIDAY) == 1
-    assert say(push_service.bodies()[0], "Wie war dein Tag?", "How was your day?")
+    assert say(push_service.bodies()[0], "How was your day?")
 
 
 def test_it_comes_when_the_days_left_are_one_more_than_the_pages_missing(client: TestClient, account: Account,
@@ -328,7 +327,7 @@ def test_it_comes_when_the_days_left_are_one_more_than_the_pages_missing(client:
     # Friday: three days for two pages, one more than missing: now.
     assert reminders.run_once(FRIDAY) == 1
     [body] = push_service.bodies()
-    assert say(body, "Noch 2 Einträge für dein Wochenziel.", "2 more entries for your weekly goal.")
+    assert say(body, "2 more entries for your weekly goal.")
 
 
 def test_it_comes_with_two_days_for_two_pages_and_not_with_one_for_two(client: TestClient, account: Account,
@@ -386,7 +385,7 @@ def test_it_comes_once_a_day_and_the_new_week_starts_clean(client: TestClient, a
     sent = sum(reminders.run_once(moment) for moment in minutes(datetime(2026, 10, 12, 17, 0, tzinfo=UTC),
                                                                 datetime(2026, 10, 12, 21, 0, tzinfo=UTC)))
     assert sent == 0 and len(push_service.received) == 1
-    assert say(push_service.bodies()[0], ONE_PAGE, "1 more entry for your weekly goal.")
+    assert say(push_service.bodies()[0], ONE_PAGE)
 
 
 def test_the_week_turns_on_the_persons_own_clock(client: TestClient, account: Account,
@@ -413,8 +412,8 @@ def test_it_takes_the_place_of_the_other_reminder_and_the_other_comes_when_there
     # Friday: danger, and still only one a day, with the goal's words.
     assert reminders.run_once(FRIDAY) == 1
     first, second = push_service.bodies()
-    assert say(first, "Wie war dein Tag?", "How was your day?")
-    assert say(second, "Noch 2 Einträge für dein Wochenziel.", "2 more entries for your weekly goal.")
+    assert say(first, "How was your day?")
+    assert say(second, "2 more entries for your weekly goal.")
     for moment in minutes(FRIDAY, FRIDAY + timedelta(hours=2)):
         assert reminders.run_once(moment) == 0
 
@@ -422,23 +421,22 @@ def test_it_takes_the_place_of_the_other_reminder_and_the_other_comes_when_there
 def test_it_brings_the_question_when_chosen_and_nothing_of_the_diary(client: TestClient, account: Account,
                                                                     push_service: FakePushService,
                                                                     at: Setter) -> None:
-    client.put("/api/me/language", json={"language": "de"})
     for group in prompts.SET_IDS:
         assert client.put(f"/api/prompts/sets/{group}", json={"on": False}).status_code == 200
-    assert client.post("/api/prompts/own", json={"text": "Wofür war heute Zeit?"}).status_code == 201
+    assert client.post("/api/prompts/own", json={"text": "What was there time for today?"}).status_code == 201
     danger(client, push_service, with_prompt=True)
     at(datetime(2026, 10, 9, 12, 0, tzinfo=UTC))
     assert client.put("/api/days/2026-10-05", json={"title": "Geheimer Titel", "text": "Geheimer Inhalt"}).status_code == 200
     assert reminders.run_once(FRIDAY) == 1
     [body] = push_service.bodies()
-    assert body == "Noch 2 Einträge für dein Wochenziel. Heute gefragt: Wofür war heute Zeit?"
+    assert body == "2 more entries for your weekly goal. Today's question: What was there time for today?"
     assert "Geheim" not in body
 
 
-def test_the_words_in_both_languages_and_for_one_page() -> None:
-    assert reminders.text("de", "goal", 1, None) == ONE_PAGE
-    assert reminders.text("de", "goal", 3, None) == "Noch 3 Einträge für dein Wochenziel."
-    assert reminders.text("en", "goal", 1, None) == "1 more entry for your weekly goal."
+def test_the_words_for_one_page_and_more() -> None:
+    assert reminders.text("en", "goal", 1, None) == ONE_PAGE
+    assert reminders.text("en", "goal", 3, None) == "3 more entries for your weekly goal."
+    assert reminders.text("de", "goal", 1, None) == ONE_PAGE, "German is no longer shipped"
     assert reminders.text("en-GB", "goal", 2, "Why?") == "2 more entries for your weekly goal. Today's question: Why?"
 
 
@@ -451,7 +449,7 @@ def test_only_the_own_pages_decide(client: TestClient, account: Account, push_se
         wrote(rike, "2026-10-05", "2026-10-06", "2026-10-07")
     # Rike's three pages are not mine: with none of my own and three days left for three pages it is in danger.
     assert reminders.run_once(FRIDAY) == 1
-    assert say(push_service.bodies()[0], "Noch 3 Einträge für dein Wochenziel.", "3 more entries for your weekly goal.")
+    assert say(push_service.bodies()[0], "3 more entries for your weekly goal.")
 
 
 def test_switching_it_on_after_its_time_waits_for_tomorrow(client: TestClient, account: Account,

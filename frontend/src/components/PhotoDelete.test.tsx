@@ -87,11 +87,11 @@ afterEach(async () => {
 describe('the question before deleting a photo', () => {
   it('says plainly that an unused photo goes with its files, and deletes only on the answer', async () => {
     await show([ONE])
-    await until(() => ready('Foto löschen'), 'the question')
-    expect(question()!.textContent).toContain('Original und Vorschau')
+    await until(() => ready('Delete photo'), 'the question')
+    expect(question()!.textContent).toContain('The photo is deleted from the server with its original and its preview. This cannot be undone.')
     expect(question()!.textContent).not.toContain('noch verwendet')
     expect(calls.some((call) => call.url === '/api/photos/delete')).toBe(false)
-    await act(async () => button('Foto löschen')!.click())
+    await act(async () => button('Delete photo')!.click())
     const result = await answer
     expect(calls.find((call) => call.url === '/api/photos/delete')!.body).toEqual({ ids: [ONE] })
     expect(result).toEqual({ deleted: [ONE], locked: [], missing: [] })
@@ -103,14 +103,14 @@ describe('the question before deleting a photo', () => {
     await show([ONE])
     await until(() => question()?.querySelector('[data-testid="photo-uses"]'), 'the places')
     const lines = [...question()!.querySelectorAll('[data-testid="photo-uses"] li')].map((item) => item.textContent)
-    expect(lines).toEqual(['Titelbild vom Sonntag, 4. Oktober 2026', 'Bild im Text vom Sonntag, 4. Oktober 2026', 'An einer Notiz vom Sonntag, 4. Oktober 2026', 'An einer Notiz vom Montag, 5. Oktober 2026'])
-    expect(question()!.textContent).toContain('Es wird überall entfernt')
+    expect(lines).toEqual(['Cover of Sunday, October 4, 2026', 'Picture in the text of Sunday, October 4, 2026', 'On a note of Sunday, October 4, 2026', 'On a note of Monday, October 5, 2026'])
+    expect(question()!.textContent).toContain('It is removed everywhere')
   })
 
   it('leaves everything alone when the answer is no, and when it is closed', async () => {
     await show([ONE])
-    await until(() => button('Abbrechen'), 'the question')
-    await act(async () => button('Abbrechen')!.click())
+    await until(() => button('Cancel'), 'the question')
+    await act(async () => button('Cancel')!.click())
     expect(await answer).toBeNull()
     expect(calls.some((call) => call.url === '/api/photos/delete')).toBe(false)
     await until(() => question() === null, 'the question closing')
@@ -119,8 +119,8 @@ describe('the question before deleting a photo', () => {
   it('does not offer to delete a photo of a locked day', async () => {
     uses[ONE] = { cover: false, text: false, notes: [], date: '2026-10-04', locked: true }
     await show([ONE])
-    await until(() => question()?.textContent?.includes('für immer verschlossen'), 'the hint')
-    expect((button('Foto löschen') as HTMLButtonElement).disabled).toBe(true)
+    await until(() => question()?.textContent?.includes('locked for good'), 'the hint')
+    expect((button('Delete photo') as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('asks once for several, counts what is used and what stays, and tells afterwards what stayed', async () => {
@@ -129,24 +129,24 @@ describe('the question before deleting a photo', () => {
       [ONE]: { cover: true, text: false, notes: [] },
       [TWO]: { cover: false, text: false, notes: [], locked: true },
     })
-    await until(() => ready('2 Fotos löschen'), 'the question')
-    expect(question()!.textContent).toContain('2 Fotos werden')
-    expect(question()!.textContent).toContain('Eines davon wird noch verwendet')
-    expect(question()!.textContent).toContain('Eines gehört zu einem verschlossenen Tag und bleibt.')
+    await until(() => ready('Delete 2 photos'), 'the question')
+    expect(question()!.textContent).toContain('2 photos are deleted')
+    expect(question()!.textContent).toContain('One of them is still used')
+    expect(question()!.textContent).toContain('One belongs to a locked day and stays.')
     // The uses were known: the server was not asked for each one.
     expect(calls.some((call) => call.url.endsWith('/uses'))).toBe(false)
-    await act(async () => button('2 Fotos löschen')!.click())
-    await until(() => question()?.textContent?.includes('Eines ist geblieben'), 'the outcome')
-    await act(async () => button('Fertig')!.click())
+    await act(async () => button('Delete 2 photos')!.click())
+    await until(() => question()?.textContent?.includes('One stayed'), 'the outcome')
+    await act(async () => button('Done')!.click())
     expect(await answer).toEqual(outcome)
   })
 
   it('says what the server refuses and stays open', async () => {
     refuse = 'day_locked'
     await show([ONE])
-    await until(() => ready('Foto löschen'), 'the question')
-    await act(async () => button('Foto löschen')!.click())
-    await eventually(() => expect(question()!.textContent).toContain('Dieser Tag ist für immer verschlossen und lässt sich nicht mehr ändern.'), 'the refusal')
+    await until(() => ready('Delete photo'), 'the question')
+    await act(async () => button('Delete photo')!.click())
+    await eventually(() => expect(question()!.textContent).toContain('This day is locked for good and cannot be changed any more.'), 'the refusal')
     await idle()
     expect(question()).not.toBeNull()
   })

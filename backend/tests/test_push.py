@@ -41,7 +41,7 @@ def test_a_probe_arrives_encrypted_as_rfc_8291_and_signed_as_rfc_8292(client: Te
     result = client.post("/api/push/test")
     assert result.status_code == 200 and result.json() == {"sent": 1, "gone": 0, "failed": 0}
     [came] = push_service.received
-    assert came.message["title"] == "nexdiary" and came.message["body"]
+    assert came.message["title"] == "devJourney" and came.message["body"]
     assert came.message["url"] == "/schnell" and came.message["desk"] == "/"
     assert came.claims["aud"] == f"https://{HOST}" and came.claims["sub"] == "mailto:diary@example.com"
     assert 0 < came.claims["exp"] - time.time() <= 24 * 3600
@@ -125,15 +125,15 @@ def test_a_device_is_named_after_its_browser_and_the_name_can_change(client: Tes
                                                                     push_service: FakePushService) -> None:
     device, _ = sign_up(client, push_service)
     assert device["name"] == "Firefox on Windows" and device["since"] and device["last"] is None
-    german = client.post("/api/push/devices", json=push_service.device().subscription(installed=True),
-                         headers={**FIREFOX, "X-Nexdiary-Language": "de"})
-    assert german.json()["name"] == "nexdiary unter Windows"
+    installed = client.post("/api/push/devices", json=push_service.device().subscription(installed=True),
+                            headers={**FIREFOX, "X-Nexdiary-Language": "de"})
+    assert installed.json()["name"] == "devJourney on Windows", "German is no longer shipped"
     renamed = client.put(f"/api/push/devices/{device['id']}", json={"name": "  Mein   Laptop "})
     assert renamed.status_code == 200 and renamed.json()["name"] == "Mein Laptop"
     for bad in ("", "a" * 61, "zwei\nZeilen", "un" + chr(0x202E) + "sichtbar"):
         assert client.put(f"/api/push/devices/{device['id']}", json={"name": bad}).status_code == 422, bad
     assert [entry["name"] for entry in client.get("/api/push").json()["devices"]] == ["Mein Laptop",
-                                                                                      "nexdiary unter Windows"]
+                                                                                      "devJourney on Windows"]
 
 
 def test_the_same_browser_twice_stays_one_device_also_at_the_same_moment(client: TestClient, account: Account,

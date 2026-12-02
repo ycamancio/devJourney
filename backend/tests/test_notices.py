@@ -71,7 +71,7 @@ def anna(push_service: FakePushService, monkeypatch: pytest.MonkeyPatch) -> Acco
     with browser("192.168.1.20") as laptop:
         log_in(laptop)
         assert laptop.post("/api/push/devices", json=push_service.device().subscription(),
-                           headers={"X-Nexdiary-Language": "de"}).status_code == 201
+                           headers={"X-Nexdiary-Language": "en"}).status_code == 201
     notices.settle()
     return row
 
@@ -83,15 +83,15 @@ def test_a_new_device_is_told_to_the_others_and_by_mail(anna: Account, push_serv
         log_in(phone)
     notices.settle()
     [came] = push_service.received
-    assert came.message["title"] == "Neue Anmeldung bei nexdiary"
+    assert came.message["title"] == "New sign-in to devJourney"
     # Browser on its system and the moment, as the mail; no network and no address (decided 26.11.2026).
-    assert came.message["body"] == "Safari auf iPhone, 7. Oktober, 21:14. Warst du das nicht? Tippe hier."
-    assert "203.0.113" not in str(came.message) and "Netz" not in came.message["body"]
+    assert came.message["body"] == "Safari on iPhone, 7 October, 21:14. Not you? Tap here."
+    assert "203.0.113" not in str(came.message) and "network" not in came.message["body"]
     assert came.message["url"] == came.message["desk"] == "/settings/security"
     # The mail is the letter of the shared post module ("New sign-in", the browser on its system), in the account's
     # language (none here: the operator's, else English).
     [mail] = mails
-    assert mail["To"] == "anna@example.com" and mail["Subject"] == "New sign-in at nexdiary"
+    assert mail["To"] == "anna@example.com" and mail["Subject"] == "New sign-in at devJourney"
     text = text_of(mail)
     assert "Safari on iPhone" in text
     assert "203.0.113.57" not in text and "203.0.113.57" not in str(came.message)
@@ -194,11 +194,12 @@ def test_a_flood_of_sign_ins_is_no_flood_of_notices(anna: Account, push_service:
 
 
 def test_the_network_never_the_address(anna: Account) -> None:
-    assert notices.network_of("203.0.113.57", "de") == "Netz 203.0.113.0/24"
+    assert notices.network_of("203.0.113.57", "en") == "network 203.0.113.0/24"
     assert notices.network_of("2001:db8:aa:bb::1", "en") == "network 2001:db8:aa::/48"
-    assert notices.network_of("::ffff:192.168.1.20", "de") == "eigenes Netz 192.168.1.0/24"
+    assert notices.network_of("::ffff:192.168.1.20", "en") == "own network 192.168.1.0/24"
     assert notices.network_of("testclient", "en") == "unknown network"
-    assert notices.device_name("", "de") == "Ein Browser unter einem unbekannten System"
+    assert notices.device_name("", "en") == "A browser on an unknown system"
+    assert notices.device_name("", "de") == "A browser on an unknown system", "German is no longer shipped"
 
 
 def test_a_sign_in_through_the_provider_is_told_too(client: TestClient, operator: Account, provider: FakeProvider,  # noqa: F811

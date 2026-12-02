@@ -365,15 +365,14 @@ def test_many_taking_part_keep_the_person_on_the_card_and_today_never_fails(at_n
         browser.close()
 
 
-def test_the_question_comes_in_each_persons_language_with_the_same_id(at_noon: list[datetime]) -> None:
+def test_the_question_is_the_same_for_everybody(at_noon: list[datetime]) -> None:
     jule = joined("jule")
     tom = joined("tom")
     tom.put("/api/me/language", json={"language": "en"})
-    jule.put("/api/me/language", json={"language": "de"})
-    german, english = jule.get("/api/family").json()["question"], tom.get("/api/family").json()["question"]
-    assert german["id"] == english["id"]
-    index = int(german["id"].split(".")[1])
-    assert (german["text"], english["text"]) == family.QUESTIONS[index]
+    first, second = jule.get("/api/family").json()["question"], tom.get("/api/family").json()["question"]
+    assert first == second
+    index = int(first["id"].split(".")[1])
+    assert first["text"] == family.QUESTIONS[index]
     jule.close()
     tom.close()
 
@@ -385,14 +384,12 @@ def test_the_days_walk_through_every_question_before_one_comes_again() -> None:
     assert family.question_of("2026-10-09") == family.question_of("2026-10-09")
 
 
-def test_the_questions_are_many_light_and_in_both_languages() -> None:
+def test_the_questions_are_many_and_light() -> None:
     assert len(family.QUESTIONS) >= 60
-    for german, english in family.QUESTIONS:
-        assert german.endswith("?") and english.endswith("?"), (german, english)
-        for words in (german, english):
-            assert "–" not in words and "—" not in words and len(words) <= 120
-    assert len({german for german, _ in family.QUESTIONS}) == len(family.QUESTIONS)
-    assert len({english for _, english in family.QUESTIONS}) == len(family.QUESTIONS)
+    for words in family.QUESTIONS:
+        assert words.endswith("?"), words
+        assert "–" not in words and "—" not in words and len(words) <= 120
+    assert len(set(family.QUESTIONS)) == len(family.QUESTIONS)
 
 
 # --- Reading a date again -------------------------------------------------------------------------------------------

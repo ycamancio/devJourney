@@ -167,19 +167,6 @@ export function FamilyCard() {
   )
 }
 
-/** Where a phone starts: on the quick note, or in the whole app. */
-export function PhoneCard() {
-  const { t } = useTranslation()
-  const { profile, choose, problem } = useProfileChoice()
-  return (
-    <Card id="phone" icon="Smartphone" title={t('settings.phone.title')} subtitle={t('settings.phone.text')}>
-      <CheckboxRow label={t('settings.phone.quickStart')} hint={t('settings.phone.quickStartHint')} checked={profile?.quick_start ?? true} onChange={(quick_start) => choose({ quick_start })} testId="phone-quick" />
-      <p className="m-0 text-xs text-muted">{t('settings.phone.also')}</p>
-      <Outcome problem={problem} />
-    </Card>
-  )
-}
-
 const LAYOUTS: Layout[] = ['page', 'columns', 'chat']
 
 /** The layout of "Today", chosen from three sketches. */

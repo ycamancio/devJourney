@@ -1,7 +1,7 @@
-import { BarChart3, BookOpen, Heart, Hourglass, Images, PenLine, Settings, SquarePen } from 'lucide-react'
+import { BarChart3, BookOpen, Heart, Hourglass, Images, Palette, PenLine, Receipt, Settings } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 
 import { photosApi, tabFetch } from '../api/client'
 import { useAuth } from '../state/auth'
@@ -22,10 +22,12 @@ const NAV = [
   { to: '/statistik', label: 'nav.stats', icon: BarChart3 },
   { to: '/zeitkapseln', label: 'nav.capsules', icon: Hourglass },
   { to: '/geteilt', label: 'nav.shared', icon: Heart },
+  { to: '/hintergruende', label: 'nav.backgrounds', icon: Palette },
+  { to: '/leituras', label: 'nav.readings', icon: Receipt },
 ]
 
-/** The bar at the bottom of a phone holds five: "My photos" is a button in the phone's header there. */
-const PHONE_NAV = NAV.filter((item) => item.to !== '/fotos')
+/** The bar at the bottom of a phone holds five: "My photos" and the backgrounds are buttons in the phone's header there. */
+const PHONE_NAV = NAV.filter((item) => item.to !== '/fotos' && item.to !== '/hintergruende' && item.to !== '/leituras')
 
 /** Whether the person has a photo at all: "My photos" shows from the first one. Asked again on each
  * page change (a photo may have come or gone), a single count. */
@@ -46,41 +48,6 @@ function useHasPhotos(): boolean {
 }
 
 /** The frame: a sidebar on a large screen, a header and a bar at the bottom on a phone. */
-/** Below this width nexdiary counts as on a phone (the breakpoint `md`). */
-const PHONE_WIDTH = 768
-const QUICK_SHOWN = 'nexdiary.quickShown'
-
-/**
- * On a phone nexdiary opens on the quick note, once per visit: "Alles" from there stays in the whole app.
- * Off when the person switched it off under My account, Look.
- */
-// eslint-disable-next-line react-refresh/only-export-components
-export function shouldOpenQuick(pathname: string, quickStart: boolean, width: number, shownBefore: boolean): boolean {
-  return pathname === '/' && quickStart && width < PHONE_WIDTH && !shownBefore
-}
-
-function useQuickStart() {
-  const { me } = useAuth()
-  const { pathname } = useLocation()
-  const navigate = useNavigate()
-  const quickStart = me?.profile?.quick_start ?? false
-  useEffect(() => {
-    let shown = false
-    try {
-      shown = sessionStorage.getItem(QUICK_SHOWN) === '1'
-    } catch {
-      // Private mode: then every time.
-    }
-    if (!shouldOpenQuick(pathname, quickStart, window.innerWidth, shown)) return
-    try {
-      sessionStorage.setItem(QUICK_SHOWN, '1')
-    } catch {
-      // As above.
-    }
-    navigate('/schnell', { replace: true })
-  }, [pathname, quickStart, navigate])
-}
-
 /** A short sentence after something was done ("Gespeichert."), handed over by the page that did it as `notice` in the
  * navigation state; shown for a moment, then gone, and not again after a reload. */
 function Toast() {
@@ -174,7 +141,6 @@ function Frame() {
   const { t } = useTranslation()
   const { unseen } = useShared()
   const { opened } = useCapsules()
-  useQuickStart()
   const hasPhotos = useHasPhotos()
   const menu = NAV.filter((item) => item.to !== '/fotos' || hasPhotos)
   // While writing, the page is the writing: "Save" takes the place of the menu bar on a phone.
@@ -217,14 +183,17 @@ function Frame() {
         <div className="flex items-center justify-between px-4 pt-4 lg:hidden">
           <Wordmark size={30} />
           <div className="flex items-center gap-2">
-            <Link to="/schnell" className="rounded-full bg-accent p-2 text-accent-ink" aria-label={t('quick.open')}>
-              <SquarePen size={18} aria-hidden />
-            </Link>
             {hasPhotos && (
               <NavLink to="/fotos" className={({ isActive }) => `rounded-full p-2 ${isActive ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-sheet-2'}`} aria-label={t('nav.photos')} title={t('nav.photos')}>
                 <Images size={18} aria-hidden />
               </NavLink>
             )}
+            <NavLink to="/hintergruende" className={({ isActive }) => `rounded-full p-2 ${isActive ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-sheet-2'}`} aria-label={t('nav.backgrounds')} title={t('nav.backgrounds')}>
+              <Palette size={18} aria-hidden />
+            </NavLink>
+            <NavLink to="/leituras" className={({ isActive }) => `rounded-full p-2 ${isActive ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-sheet-2'}`} aria-label={t('nav.readings')} title={t('nav.readings')}>
+              <Receipt size={18} aria-hidden />
+            </NavLink>
             <SettingsLink phone />
           </div>
         </div>

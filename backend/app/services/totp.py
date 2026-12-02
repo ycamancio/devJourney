@@ -40,7 +40,7 @@ from ..models import SIGN_IN_PASSWORD, Account, Passkey
 from ..security import decrypt_secret, encrypt_secret, server_key
 from . import settings_service
 
-ISSUER = "nexdiary"
+ISSUER = "devJourney"
 STEP_SECONDS = 30
 DIGITS = 6
 #: Steps before and after the current one that are still accepted: clocks drift, people are slow.

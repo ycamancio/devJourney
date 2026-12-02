@@ -241,7 +241,7 @@ def model(monkeypatch: pytest.MonkeyPatch) -> Model:
 
 def test_the_summary_comes_from_the_pages_of_the_period_and_is_not_kept(model: Model) -> None:
     with person("jule") as jule:
-        jule.put("/api/me/language", json={"language": "de"})
+        jule.put("/api/me/language", json={"language": "en"})
         write(jule, "2026-09-28", "Garten", "Im **Garten** gewesen. ![x](photo:" + "a" * 32 + ")")
         write(jule, "2026-10-05", "Neue Woche", "Gehört nicht dazu.")
         answer = jule.post("/api/review/week/summary", json={"start": "2026-09-28"})
@@ -249,7 +249,7 @@ def test_the_summary_comes_from_the_pages_of_the_period_and_is_not_kept(model: M
     assert answer.status_code == 200, answer.text
     assert answer.json() == {"text": "Eine ruhige Woche. Ich war viel im Garten."}
     system, user = model.sent[0]["messages"][0]["content"], model.sent[0]["messages"][1]["content"]
-    assert "Never invent anything" in system and "first person" in system and "German" in system
+    assert "Never invent anything" in system and "first person" in system and "English" in system
     assert "two to four sentences" in system
     assert "Im Garten gewesen." in user and "Gehört nicht dazu" not in user and "photo:" not in user
     assert '"weekday": "Monday"' in user

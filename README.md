@@ -269,6 +269,8 @@ it is; it is not sealed with your password.
 | `NEXDIARY_DECODE_SLOTS` | `1` | How many pictures are unpacked at the same moment (each takes some 150 MB while open) |
 | `NEXDIARY_FFMPEG`, `NEXDIARY_FFPROBE` | from the `PATH` | Where ffmpeg and ffprobe are, for videos and sounds attached to a day (the image has both) |
 | `NEXDIARY_UPDATE_URL` | GitHub | Where the update check asks for the newest release |
+| `NEXDIARY_HERMES_URL` | `https://openrouter.ai/api/v1` | The OpenRouter API (or another OpenAI-style one) each person's own key reads photographed devotional entries with; https only |
+| `NEXDIARY_HERMES_MODEL` | `google/gemini-3.8-flash` | The model that reads the photos, the same for everybody; it must read images |
 | `NEXDIARY_ARGON2_TIME`, `NEXDIARY_ARGON2_MEMORY_KIB`, `NEXDIARY_ARGON2_PARALLELISM` | `3`, `65536`, `2` | Cost of the password hash; only the tests lower it |
 | `NEXDIARY_FRONTEND_DIST` | `/app/static` | Where the built interface lies (set by the image) |
 | `NEXDIARY_DISABLE_BACKGROUND` | `false` | Switches off the background jobs (reminders, backups, mail); for tests |

@@ -1,8 +1,8 @@
 """The cover of a day: every day has one, a photo of the person's own or one of the illustrations.
 
-An illustration is named ``<motif>.<time>.<season>``: 16 motifs, each at four times of day and in four seasons. The
-interface draws them (``frontend/src/covers``); the server only has to know which names exist, so that a day never
-stores a cover nobody can draw. The lists here mirror ``frontend/src/covers/catalog.json``, and
+An illustration is named ``<motif>.<time>.<season>``: 26 motifs (ten of them lo-fi scenes), each at four times of day
+and in four seasons. The interface draws them (``frontend/src/covers``); the server only has to know which names exist,
+so that a day never stores a cover nobody can draw. The lists here mirror ``frontend/src/covers/catalog.json``, and
 ``tests/test_covers.py`` fails when the two part. A new motif is one entry there and one here.
 
 A day without a chosen cover, or whose cover photo was deleted, shows the suggestion: the season from the date, the
@@ -19,6 +19,8 @@ SEASONS = ("fruehling", "sommer", "herbst", "winter")
 MOTIFS = (
     "berge", "wald", "baum", "feld", "weg", "garten", "zelt", "strand",
     "boot", "leuchtturm", "haus", "stadt", "kaffee", "buch", "kuchen", "regen",
+    "schreibtisch", "dachterrasse", "zug", "platten", "neon", "fensterplatz",
+    "cafe", "bibliothek", "bushaltestelle", "balkon",
 )
 DEFAULTS = ("baum", "haus", "buch", "weg", "berge", "kaffee")
 #: A tag of the day and the motif it calls for, in the order they are looked at.

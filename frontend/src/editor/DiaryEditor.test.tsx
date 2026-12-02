@@ -24,13 +24,13 @@ async function show(value: string, onChange: (markdown: string) => void = () => 
   document.body.appendChild(box)
   root = createRoot(box)
   await act(async () => {
-    root.render(<DiaryEditor ref={handle} value={value} onChange={onChange} placeholder="Schreib einfach los …" label="Text des Tages" />)
+    root.render(<DiaryEditor ref={handle} value={value} onChange={onChange} placeholder="Just start writing …" label="Text of the day" />)
   })
   return await until(() => box.querySelector<HTMLElement>('[contenteditable]'), 'the editor starting')
 }
 
 beforeAll(async () => {
-  await changeLanguage('de')
+  await changeLanguage('en')
   // jsdom lays nothing out: ProseMirror asks a range where the caret is when it scrolls to it after a paste.
   const empty = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) }) as DOMRect
   Range.prototype.getClientRects ??= (() => []) as unknown as Range['getClientRects']
@@ -59,21 +59,21 @@ describe('the editor', () => {
   })
 
   it('shows the formats of the bar and a heading of any level as a subheading', async () => {
-    const editable = await show('# Groß\n\nEin **fetter** und *kursiver* Satz.\n\n> Zitat\n\n- eins\n- zwei')
+    const editable = await show('# Groß\n\nEin **fetter** und *kursiver* Satz.\n\n> Quote\n\n- eins\n- zwei')
     expect(editable.querySelectorAll('h1')).toHaveLength(0)
     expect(editable.querySelectorAll('h2')).toHaveLength(1)
     expect(editable.querySelector('strong')?.textContent).toBe('fetter')
     expect(editable.querySelector('em')?.textContent).toBe('kursiver')
-    expect(editable.querySelector('blockquote')?.textContent).toBe('Zitat')
+    expect(editable.querySelector('blockquote')?.textContent).toBe('Quote')
     expect(editable.querySelectorAll('ul li')).toHaveLength(2)
   })
 
   it('names its bar and its text for whoever cannot see them', async () => {
     const editable = await show('')
-    expect(editable.getAttribute('aria-label')).toBe('Text des Tages')
+    expect(editable.getAttribute('aria-label')).toBe('Text of the day')
     const names = [...box.querySelectorAll('[role=toolbar] button')].map((button) => button.getAttribute('aria-label'))
-    expect(names).toEqual(['Fett', 'Kursiv', 'Zwischenüberschrift', 'Zitat', 'Liste', 'Rückgängig'])
-    expect(box.textContent).toContain('Schreib einfach los')
+    expect(names).toEqual(['Bold', 'Italic', 'Subheading', 'Quote', 'List', 'Undo'])
+    expect(box.textContent).toContain('Just start writing …')
   })
   it('takes pasted HTML with the formats of the bar only: a heading becomes a subheading, pictures and links words', async () => {
     let markdown = ''
@@ -101,10 +101,10 @@ describe('the editor', () => {
     const changes: string[] = []
     const handle = createRef<DiaryEditorHandle>()
     await show('Erster Satz.', (next) => changes.push(next), handle)
-    act(() => handle.current!.insertHeading('Was war schön?'))
-    expect(handle.current!.getMarkdown()).toBe('Erster Satz.\n\n## Was war schön?')
+    act(() => handle.current!.insertHeading('What was good?'))
+    expect(handle.current!.getMarkdown()).toBe('Erster Satz.\n\n## What was good?')
     expect(changes).toEqual([])
-    await eventually(() => expect(changes.at(-1)?.trimEnd()).toBe('Erster Satz.\n\n## Was war schön?'), 'the change being reported')
+    await eventually(() => expect(changes.at(-1)?.trimEnd()).toBe('Erster Satz.\n\n## What was good?'), 'the change being reported')
   })
   it('takes no file pasted or dropped: the browser does not put the picture in either', async () => {
     const editable = await show('Text.')
@@ -247,7 +247,7 @@ describe('the buttons that switch a block on and off', () => {
   it('turn a quote, a list and a subheading on and off again, and say which is on', async () => {
     const handle = createRef<DiaryEditorHandle>()
     const editable = await show('Ein Absatz', () => undefined, handle)
-    for (const [name, selector] of [['Zitat', 'blockquote'], ['Liste', 'ul'], ['Zwischenüberschrift', 'h2']] as const) {
+    for (const [name, selector] of [['Quote', 'blockquote'], ['List', 'ul'], ['Subheading', 'h2']] as const) {
       act(() => handle.current!.moveToEnd())
       expect(button(name).getAttribute('aria-pressed')).toBe('false')
       await act(async () => button(name).click())
@@ -263,15 +263,15 @@ describe('the buttons that switch a block on and off', () => {
 
   it('turn a quote in the middle of a page back into a paragraph, and a list item into a paragraph', async () => {
     const handle = createRef<DiaryEditorHandle>()
-    const editable = await show('Davor\n\n> Zitat\n\nDanach\n\n- Punkt', () => undefined, handle)
+    const editable = await show('Davor\n\n> Quote\n\nDanach\n\n- Punkt', () => undefined, handle)
     act(() => handle.current!.withView((view) => view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 10)))))
-    expect(button('Zitat').getAttribute('aria-pressed')).toBe('true')
-    await act(async () => button('Zitat').click())
+    expect(button('Quote').getAttribute('aria-pressed')).toBe('true')
+    await act(async () => button('Quote').click())
     expect(editable.querySelectorAll('blockquote')).toHaveLength(0)
-    expect(editable.textContent).toBe('DavorZitatDanachPunkt')
+    expect(editable.textContent).toBe('DavorQuoteDanachPunkt')
     act(() => handle.current!.moveToEnd())
-    expect(button('Liste').getAttribute('aria-pressed')).toBe('true')
-    await act(async () => button('Liste').click())
+    expect(button('List').getAttribute('aria-pressed')).toBe('true')
+    await act(async () => button('List').click())
     expect(editable.querySelectorAll('ul')).toHaveLength(0)
     expect(editable.querySelectorAll('p')).toHaveLength(4)
   })

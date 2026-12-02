@@ -23,17 +23,12 @@ def test_the_policy_lets_the_service_worker_and_the_manifest_in(client: TestClie
     assert policy.encode() == CSP
 
 
-def test_the_manifest_has_the_shortcut_and_shares_into_the_quick_note() -> None:
+def test_the_manifest_opens_home_and_has_no_quick_note() -> None:
+    """Notes are gone from the app: no shortcut to the quick note, no sharing into it from other apps."""
     manifest = json.loads((PUBLIC / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["start_url"] == "/" and manifest["display"] == "standalone"
     assert manifest["icons"][0]["src"] == "/logo.svg?v=2"  # the version passes old copies in the browser by
-    [shortcut] = manifest["shortcuts"]
-    assert (shortcut["name"], shortcut["url"]) == ("Notiz", "/schnell")
-    share = manifest["share_target"]
-    assert (share["action"], share["method"], share["enctype"]) == ("/schnell", "POST", "multipart/form-data")
-    params = share["params"]
-    assert (params["title"], params["text"], params["url"]) == ("title", "text", "url")
-    assert params["files"] == [{"name": "photos", "accept": ["image/*"]}]
+    assert "shortcuts" not in manifest and "share_target" not in manifest
 
 
 def test_the_service_worker_serves_push_and_the_share_and_nothing_else() -> None:

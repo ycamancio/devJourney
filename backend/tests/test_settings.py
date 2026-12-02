@@ -122,7 +122,7 @@ def test_an_invitation_goes_out_by_mail(client: TestClient, operator: Account, s
     assert made["sent"] is True
     [message] = smtp.sent
     # The letter of the shared post module: the sender's name ("nexdiary" from the start), text and HTML.
-    assert message["To"] == "dora@example.com" and message["From"] == "nexdiary <diary@example.com>"
+    assert message["To"] == "dora@example.com" and message["From"] == "devJourney <diary@example.com>"
     text = message.get_body(("plain",)).get_content()
     assert made["link"] in text and "tester invites you" in text
     assert smtp.logins == [("diary", "mail password")] and smtp.tls == [True]

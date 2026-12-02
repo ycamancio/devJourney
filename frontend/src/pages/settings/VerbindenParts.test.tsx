@@ -1,6 +1,6 @@
 /**
  * nexdiary's part around the cards of the other nex apps (My account › Connections, place 3, the shared module verbinden
- * 0.1.8): only the operator gets "Einrichten" (to Server › Connections) and "Von Hand verbinden" for a partner not set up on
+ * 0.1.8): only the operator gets "Set up" (to Server › Connections) and "Connect by hand" for a partner not set up on
  * this server (V42, V46); a member reads that the operator sets it up. Which of the two comes from nexdiary's account.
  */
 import { act } from 'react'
@@ -84,7 +84,7 @@ it('gives the operator the way to set a partner up, and a member only the senten
   me = { role: 'operator' }
   await show()
   await open()
-  expect(byTest('connection-not-set-up')?.textContent).toContain('Trag die Adresse von nextime')
+  expect(byTest('connection-not-set-up')?.textContent).toContain('Enter the address of nextime')
   expect(byTest('connection-set-up')?.getAttribute('href')).toBe(OPERATOR_PAGE)
   act(() => root.unmount())
   box.remove()
@@ -92,7 +92,7 @@ it('gives the operator the way to set a partner up, and a member only the senten
   me = { role: 'member' }
   await show()
   await open()
-  expect(byTest('connection-not-set-up')?.textContent).toContain('Der Betreiber trägt die Adresse')
+  expect(byTest('connection-not-set-up')?.textContent).toContain('The operator enters the address')
   expect(byTest('connection-set-up')).toBeNull()
   expect(byTest('connection-manual')).toBeNull()
 })

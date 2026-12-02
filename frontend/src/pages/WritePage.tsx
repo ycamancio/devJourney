@@ -31,13 +31,13 @@
  * (each with a line to write on, the question as a grey hint in it, `sections` of the editor); the AI buttons carry
  * the chosen one (`template`), and on saving the sections of the template that stayed empty fall away.
  */
-import { Check, Crop, ImageIcon, Loader2, Lock, MessageCircleQuestion, Shuffle, Sparkles, Trash2, ZoomIn } from 'lucide-react'
+import { Check, Crop, ImageIcon, Loader2, Lock, Shuffle, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
-import { aiApi, ApiError, diaryApi, immichApi, NO_TEMPLATE, photosApi, photoUrl, promptsApi, templatesApi, type AiLength, type CoverCropValue, type DayChange, type DayPage, type Draft, type DraftIn, type ImmichEntry, type ImmichPhoto, type Note, type Photo, type Question, type Template, type TemplateSet } from '../api/client'
-import { AddNote } from '../components/AddNote'
+import { aiApi, ApiError, diaryApi, immichApi, NO_TEMPLATE, photosApi, photoUrl, promptsApi, templatesApi, type AiLength, type CoverCropValue, type DayChange, type DayPage, type Draft, type DraftIn, type ImmichEntry, type ImmichPhoto, type Photo, type Question, type Template, type TemplateSet, type EntryKind, type HermesReading } from '../api/client'
+import { KindChips, ReadUploadButton, ReferenceField } from '../components/EntryKind'
 import { ElsewhereCard } from '../components/ElsewhereCard'
 import { Attachments } from '../components/Attachments'
 import { CoverCropDialog } from '../components/CropEditor'
@@ -46,14 +46,11 @@ import { DeletePageDialog } from '../components/DeletePage'
 import { Dialog } from '../components/Dialog'
 import { ImmichPicker } from '../components/ImmichPicker'
 import { LockDialog, LockedMark } from '../components/LockDay'
-import { useOwnPhotoViewer } from '../components/ownPhotoViewer'
 import { TagPicker } from '../components/TagPicker'
-import { FollowupDialog } from '../components/TodayExtras'
 import { CoverImage, CoverPicker, defaultCover } from '../covers/Cover'
 import { timeOfHour, type Time } from '../covers/suggest'
 import { DiaryEditor, type DiaryEditorHandle } from '../editor/DiaryEditor'
 import { copyText } from '../lib/copy'
-import { aiHint } from '../lib/aiProviders'
 import { longDate, timeOf } from '../lib/dates'
 import { errorText } from '../lib/errors'
 import { scaffold, templateOf, tidy, untouchedText, withoutEmptySections } from '../lib/templates'
@@ -70,16 +67,16 @@ const DRAFT_LONGEST_MS = 8000
 
 type Problem = { code: string; values?: Record<string, unknown> }
 /** `cover_crop` belongs to the cover: it is sent with it, and a new cover starts without one. */
-type Page = { title: string; text: string; tags: string[]; cover: string | null; cover_crop: CoverCropValue | null }
+type Page = { title: string; text: string; tags: string[]; cover: string | null; cover_crop: CoverCropValue | null; kind: EntryKind | ''; reference: string }
 type Field = keyof Page
-const FIELDS: Field[] = ['title', 'text', 'tags', 'cover', 'cover_crop']
+const FIELDS: Field[] = ['title', 'text', 'tags', 'cover', 'cover_crop', 'kind', 'reference']
 /** keepalive carries at most 64 KB per page; a larger draft goes out as an ordinary request and the page warns. */
 const KEEPALIVE_MAX = 60_000
-const EMPTY: Page = { title: '', text: '', tags: [], cover: null, cover_crop: null }
+const EMPTY: Page = { title: '', text: '', tags: [], cover: null, cover_crop: null, kind: '', reference: '' }
 
 /** The page as the server holds it, with the cover only when one was chosen. */
 function pageOf(day: DayPage | null): Page {
-  return day ? { title: day.title, text: day.text, tags: day.tags, cover: day.cover_chosen ? day.cover : null, cover_crop: day.cover_chosen ? coverCropOf(day.cover_crop) : null } : EMPTY
+  return day ? { title: day.title, text: day.text, tags: day.tags, cover: day.cover_chosen ? day.cover : null, cover_crop: day.cover_chosen ? coverCropOf(day.cover_crop) : null, kind: day.kind ?? '', reference: day.reference ?? '' } : EMPTY
 }
 
 function same(a: Page[Field], b: Page[Field]): boolean {
@@ -108,6 +105,44 @@ const REDO = {
 function askedLength(state: unknown): AiLength | null {
   const asked = state && typeof state === 'object' ? (state as { formulate?: unknown }).formulate : null
   return asked === 'short' || asked === 'long' ? asked : null
+}
+
+/** The kind of entry a button on "Today" asked for, carried in the history state. */
+function askedKind(state: unknown): EntryKind | null {
+  const asked = state && typeof state === 'object' ? (state as { kind?: unknown }).kind : null
+  return asked === 'bible' || asked === 'prayer' || asked === 'sermon' ? asked : null
+}
+
+/** A photo read on the writing page of another day than the one written on it: carried to that day's page. */
+function askedReading(state: unknown): HermesReading | null {
+  const asked = state && typeof state === 'object' ? (state as { reading?: unknown }).reading : null
+  if (!asked || typeof asked !== 'object') return null
+  const { kind, reference, text } = asked as Partial<HermesReading>
+  return typeof text === 'string' ? { kind: kind === 'bible' || kind === 'prayer' || kind === 'sermon' ? kind : '', reference: typeof reference === 'string' ? reference : '', text } : null
+}
+
+/** The photo of the page laid onto that day before its page opened. */
+function askedPhoto(state: unknown): string | null {
+  const id = state && typeof state === 'object' ? (state as { photoId?: unknown }).photoId : null
+  return typeof id === 'string' && /^[0-9a-f]{32}$/.test(id) ? id : null
+}
+
+/** The transcription as the text of the page: each line its own paragraph, as it stood on the paper. */
+function paragraphsOf(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/** The template every person starts with for each kind of entry (`services/templates.py`), by its id; one renamed or
+ * made anew is found by its name. */
+const KIND_TEMPLATES: Record<EntryKind, { id: string; names: string[] }> = {
+  bible: { id: 'b1b1e0000001', names: ['bible reading', 'bibellese'] },
+  prayer: { id: '9a7e00000002', names: ['prayer', 'gebet'] },
+  sermon: { id: '5e7300000003', names: ['sermon', 'predigt'] },
 }
 
 function codeOf(error: unknown): Problem {
@@ -156,7 +191,6 @@ export default function WritePage() {
   const [loaded, setLoaded] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [day, setDay] = useState<DayPage | null>(null)
-  const [notes, setNotes] = useState<Note[]>([])
   const [photos, setPhotos] = useState<Photo[]>([])
   const [page, setPage] = useState<Page>(EMPTY)
   const [base, setBase] = useState(-1)
@@ -198,9 +232,6 @@ export default function WritePage() {
   /** Asking before the AI writes over something: the length asked for, and whether a draft or a changed suggestion
    * stands. */
   const [redo, setRedo] = useState<{ length: AiLength; over: 'draft' | 'suggestion' | 'page' } | null>(null)
-  const [length, setLength] = useState<AiLength>('long')
-  /** "Erst fragen lassen": the questions of the AI about the notes, before it writes. */
-  const [askingFirst, setAskingFirst] = useState(false)
   /** The person's templates (none: an empty list) and the one the page is written under, by its id. */
   const [templateSet, setTemplateSet] = useState<TemplateSet | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
@@ -244,7 +275,7 @@ export default function WritePage() {
 
   /** The photos of the day itself (not those that came with a note): the first of them is the cover to begin with,
    * else the illustration that fits. */
-  const dayPhotos = photos.filter((photo) => !photo.on_note && !notes.some((note) => note.photo_id === photo.id))
+  const dayPhotos = photos.filter((photo) => !photo.on_note)
   const shownCover = page.cover ?? defaultCover(date, page.tags, dayPhotos, time)
   /** The photo the cover is, when it is one of the day's (its cut can be chosen). */
   const coverPhoto = shownCover.startsWith('photo:') ? (photos.find((photo) => `photo:${photo.id}` === shownCover) ?? null) : null
@@ -287,6 +318,55 @@ export default function WritePage() {
     setEditorKey((key) => key + 1)
   }
 
+  /** The kind of entry the page is: kept with the page; while the page is still blank its template comes along. */
+  const chooseKind = (kind: EntryKind | '') => {
+    changed({ kind, ...(kind ? {} : { reference: '' }) })
+    if (!kind) return
+    const wantedTemplate = KIND_TEMPLATES[kind]
+    const found = templates.find((template) => template.id === wantedTemplate.id) ?? templates.find((template) => wantedTemplate.names.includes(template.name.trim().toLowerCase()))
+    if (found && found.id !== chosen && isBlank(latest.current.page)) pickTemplate(found.id)
+  }
+  /** The kind a button on "Today" asked for, taken once. */
+  const wantedKind = useRef<EntryKind | null>(askedKind(location.state))
+  /** A photo read on another day's page that belongs to this one, taken once, with the photo laid onto this day then. */
+  const wantedReading = useRef<HermesReading | null>(askedReading(location.state))
+  const arrivedPhoto = useRef<string | null>(askedPhoto(location.state))
+
+  /** What Hermes read from a photo fills the page: the passage (and the title while there is none), the kind while
+   * there is none, and the text: in place of an empty page or an untouched template, after what is written already. */
+  const applyReading = (reading: HermesReading) => {
+    const now = latest.current.page
+    const read = paragraphsOf(reading.text)
+    const blank = untouchedText(now.text, templates)
+    const text = blank ? read : `${now.text.replace(/\s+$/, '')}\n\n${read}`
+    const kind = now.kind || reading.kind
+    changed({
+      text,
+      ...(kind !== now.kind ? { kind } : {}),
+      ...(reading.reference ? { reference: reading.reference } : {}),
+      ...(!now.title.trim() && reading.reference ? { title: reading.reference } : {}),
+    })
+    setEditorKey((key) => key + 1)
+  }
+
+  /** "Upload photo": the reading belongs to the date written on the page, and so does the photo, laid onto that day
+   * among its photos (as "Add photos" does; never its cover). Another day's page opens with the reading. */
+  const takeReading = async (reading: HermesReading, file: File) => {
+    if (reading.date && reading.date !== date) {
+      let photoId: string | undefined
+      try {
+        photoId = (await uploadPhoto(file, reading.date)).id
+      } catch (error) {
+        // A locked day or a full storage: the reading still goes; the page there says what is wrong with the day.
+        setProblem(codeOf(error))
+      }
+      navigate(`/tag/${reading.date}/schreiben`, { state: { kind: latest.current.page.kind || reading.kind || undefined, reading, photoId } })
+      return
+    }
+    applyReading(reading)
+    await addPhotos([file])
+  }
+
   // --- Loading ------------------------------------------------------------------------------------------------------
 
   /** Starts the writing: from the draft when there is one (it comes back and names where it started), else from the
@@ -294,7 +374,7 @@ export default function WritePage() {
   const begin = (found: DayPage | null, draft: Draft | null, ownTemplates: TemplateSet | null) => {
     const server = pageOf(found)
     if (draft) {
-      const kept: Page = { title: draft.title, text: draft.text, tags: draft.tags, cover: draft.cover, cover_crop: draft.cover ? coverCropOf(draft.cover_crop) : null }
+      const kept: Page = { title: draft.title, text: draft.text, tags: draft.tags, cover: draft.cover, cover_crop: draft.cover ? coverCropOf(draft.cover_crop) : null, kind: draft.kind ?? '', reference: draft.reference ?? '' }
       const from = { by: draft.written_by === 'ai' ? ('ai' as const) : null, length: draft.ai_length ?? ('long' as const) }
       setPage(kept)
       setOrigin(from)
@@ -347,17 +427,16 @@ export default function WritePage() {
     let gone = false
     void (async () => {
       try {
-        const [found, dayNotes, dayPhotos, draft, ownTemplates] = await Promise.all([
+        const [found, dayPhotos, draft, ownTemplates] = await Promise.all([
           orNull(diaryApi.day(date)),
-          diaryApi.notes(date),
           photosApi.list(date),
           diaryApi.draft(date),
-          // Templates are a help, never a reason for the page not to open.
-          templatesApi.get().catch(() => null),
+          // Templates are a help, never a reason for the page not to open. A person who writes freely (My account ›
+          // Templates) gets none: no frame on an empty page, no line "Vorlage", no template with the kind of entry.
+          templatesApi.get().then((set) => (set.mode === 'free' ? { ...set, templates: [], default: null } : set), () => null),
         ])
         if (gone) return
         setDay(found)
-        setNotes(dayNotes)
         setPhotos(dayPhotos)
         setTemplateSet(ownTemplates)
         // A draft begun on another revision of a page that stands now (the page was saved after it: "Nur kurz", a
@@ -403,7 +482,7 @@ export default function WritePage() {
     longest.current = undefined
     if (!pending.current || done.current || halted.current) return
     const { page: now, base: from, origin: came } = latest.current
-    const draft: DraftIn = { title: now.title, text: now.text, tags: now.tags, cover: now.cover, ...(now.cover && now.cover_crop ? { cover_crop: now.cover_crop } : {}), base_revision: from, ...(came.by === 'ai' ? { written_by: 'ai' as const, ai_length: came.length } : {}) }
+    const draft: DraftIn = { title: now.title, text: now.text, tags: now.tags, cover: now.cover, ...(now.kind ? { kind: now.kind } : {}), ...(now.kind && now.reference ? { reference: now.reference } : {}), ...(now.cover && now.cover_crop ? { cover_crop: now.cover_crop } : {}), base_revision: from, ...(came.by === 'ai' ? { written_by: 'ai' as const, ai_length: came.length } : {}) }
     const body = JSON.stringify(draft)
     pending.current = false
     if (body === sentDraft.current) return
@@ -653,13 +732,6 @@ export default function WritePage() {
     return photo.id
   }
 
-  /** The big view of the photos of the notes; a photo deleted there leaves the page's lists. */
-  const viewNotePhotos = useOwnPhotoViewer((id) => {
-    setPhotos((current) => current.filter((item) => item.id !== id))
-    setNotes((current) => current.map((note) => (note.photo_id === id ? { ...note, photo_id: null } : note)))
-    if (latest.current.page.cover === `photo:${id}`) changed({ cover: null })
-  })
-
   const keepPhotoHere = (photo: Photo) => setPhotos((current) => (current.some((item) => item.id === photo.id) ? current : [...current, photo]))
 
   /** A photo from the device (camera or file) into the text, as a block of its own where the caret is. */
@@ -702,7 +774,6 @@ export default function WritePage() {
     try {
       await photosApi.remove(photo.id)
       setPhotos((current) => current.filter((item) => item.id !== photo.id))
-      setNotes((current) => current.map((note) => (note.photo_id === photo.id ? { ...note, photo_id: null } : note)))
       if (latest.current.page.cover === `photo:${photo.id}` || day?.cover === `photo:${photo.id}`) changed({ cover: null })
     } catch (error) {
       setProblem(codeOf(error))
@@ -735,8 +806,28 @@ export default function WritePage() {
 
   // The press of "Ausformulieren" on "Today", taken once and forgotten at once: a reload of this page asks nothing.
   useEffect(() => {
-    if (location.state && askedLength(location.state)) navigate(location.pathname, { replace: true, state: null })
+    if (location.state && (askedLength(location.state) || askedKind(location.state) || askedReading(location.state))) navigate(location.pathname, { replace: true, state: null })
   }, [location.state, location.pathname, navigate])
+  useEffect(() => {
+    const kind = wantedKind.current
+    if (!loaded || !kind) return
+    wantedKind.current = null
+    // Only a page that has no kind yet takes the one asked for.
+    if (!latest.current.page.kind) chooseKind(kind)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded])
+  useEffect(() => {
+    const reading = wantedReading.current
+    if (!loaded || !reading) return
+    wantedReading.current = null
+    // A locked day takes nothing; the page says it is locked.
+    if (day?.locked) return
+    applyReading(reading)
+    // The photo of the page came along among the photos of this day: it is no cover unless chosen as one.
+    const photo = arrivedPhoto.current
+    if (photo && latest.current.page.cover === null) changed({ cover: defaultCover(date, latest.current.page.tags, photos.filter((item) => !item.on_note && item.id !== photo), time) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded])
   useEffect(() => {
     const length = wanted.current
     if (!loaded || !length) return
@@ -748,13 +839,6 @@ export default function WritePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded])
 
-  /** "Ausformulieren" here: onto an empty page at once, over a saved page or a draft only after asking. */
-  const ask = (asked: AiLength) => {
-    const now = latest.current.page
-    if (isBlank(now)) void formulate(asked)
-    else setRedo({ length: asked, over: day?.text.trim() ? 'page' : 'draft' })
-  }
-
   /** "Länger"/"Kürzer": anew from the notes; over changes to the suggestion only when the person confirms. */
   const again = (length: AiLength) => {
     // The editor reports a change after a short pause in the typing; what it reported is what was changed.
@@ -765,11 +849,6 @@ export default function WritePage() {
   }
 
   const aiOn = Boolean(ai?.available)
-  // "Ausformulieren" above the text: a day with notes to write from and no saved page, before the AI wrote anything.
-  const usableNotes = notes.some((note) => note.text && !note.unreadable)
-  const offerAi = aiOn && loaded && !formulating && origin.by !== 'ai' && !day?.text.trim() && usableNotes && (isBlank(page) || restored !== null)
-  // A saved page, for notes added later: "Neu ausformulieren" in the bar, asked before it writes over the page.
-  const offerAnew = aiOn && loaded && origin.by !== 'ai' && Boolean(day?.text.trim()) && usableNotes
 
   // The line "Vorlage": only for a person with templates, and only while nothing of theirs is on the page yet.
   const showTemplates =
@@ -844,28 +923,6 @@ export default function WritePage() {
                 className="inline-flex h-8 items-center justify-center gap-2 rounded-full px-3.5 text-sm font-semibold text-ink-2 transition hover:bg-sheet-2 disabled:pointer-events-none disabled:opacity-50"
               >
                 <Sparkles size={15} aria-hidden /> {origin.length === 'short' ? t('write.longer') : t('write.shorter')}
-              </button>
-            )}
-            {offerAnew && (
-              <button
-                type="button"
-                onClick={() => ask(length)}
-                disabled={formulating}
-                className="inline-flex h-8 items-center justify-center gap-2 rounded-full px-3.5 text-sm font-semibold text-ink-2 transition hover:bg-sheet-2 disabled:pointer-events-none disabled:opacity-50"
-              >
-                <Sparkles size={15} aria-hidden /> {t('write.aiAnew')}
-              </button>
-            )}
-            {offerAnew && (
-              <button
-                type="button"
-                onClick={() => setAskingFirst(true)}
-                disabled={formulating}
-                aria-label={t('followups.button')}
-                title={t('followups.explain')}
-                className="inline-flex h-8 items-center justify-center gap-2 rounded-full px-2.5 text-sm font-semibold text-ink-2 transition hover:bg-sheet-2 disabled:pointer-events-none disabled:opacity-50 sm:px-3.5"
-              >
-                <MessageCircleQuestion size={15} aria-hidden /> <span className="hidden sm:inline">{t('followups.button')}</span>
               </button>
             )}
             {kept && (
@@ -973,46 +1030,11 @@ export default function WritePage() {
             </div>
           ) : (
             <>
-              {offerAi && ai && (
-                <div className="mb-6 space-y-2 rounded-2xl bg-accent-soft/50 p-4" data-offer-ai>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => ask(length)}
-                      className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-accent px-5 text-[0.95rem] font-semibold text-accent-ink shadow-soft transition hover:brightness-105"
-                    >
-                      <Sparkles size={18} aria-hidden /> {t('write.ai')}
-                    </button>
-                    <div role="radiogroup" aria-label={t('write.length')} className="flex rounded-full bg-sheet-2 p-1 text-sm font-semibold">
-                      {(['short', 'long'] as const).map((value) => (
-                        <button
-                          key={value}
-                          type="button"
-                          role="radio"
-                          aria-checked={length === value}
-                          onClick={() => setLength(value)}
-                          className={`rounded-full px-3 ${length === value ? 'bg-sheet text-ink shadow-sm' : 'text-muted'}`}
-                        >
-                          {value === 'short' ? t('write.lengthShort') : t('write.lengthLong')}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setAskingFirst(true)}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent-soft px-5 text-[0.95rem] font-semibold text-accent transition hover:brightness-[0.98]"
-                  >
-                    <MessageCircleQuestion size={18} aria-hidden /> {t('followups.button')}
-                  </button>
-                  <p className="-mt-1 text-xs leading-relaxed text-muted" data-followups-explain>
-                    {t('followups.explain')}
-                  </p>
-                  <p className="text-xs leading-relaxed text-muted">
-                    {aiHint(ai, t)} {t('write.aiPromise')}
-                  </p>
-                </div>
-              )}
+              <div className="mb-4 space-y-2" data-entry-kind-row>
+                <KindChips kind={page.kind} onChange={chooseKind} />
+                <ReferenceField kind={page.kind} value={page.reference} onChange={(reference) => changed({ reference })} />
+                {(page.kind === 'bible' || page.kind === 'sermon') && <ReadUploadButton onRead={(reading, file) => void takeReading(reading, file)} />}
+              </div>
               <textarea
                 ref={titleField}
                 rows={1}
@@ -1114,51 +1136,6 @@ export default function WritePage() {
             <TagPicker tags={page.tags} onChange={(tags) => changed({ tags })} />
           </section>
         )}
-        <section className="card p-5">
-          <h2 className="mb-3 font-display text-lg font-semibold">{t('write.yourNotes')}</h2>
-          {notes.some((note) => note.photo_id) && <p className="-mt-1 mb-3 text-xs text-muted">{t('write.noteInsertHint')}</p>}
-          {notes.length === 0 ? (
-            <p className="text-sm text-muted">{t('write.noNotes')}</p>
-          ) : (
-            <ul className="space-y-2.5">
-              {notes.map((note) => (
-                <li key={note.id} className="flex gap-3 text-sm">
-                  <span className="w-10 shrink-0 font-bold text-muted tabular-nums">{timeOf(note.created_at, zone)}</span>
-                  <span className="min-w-0 text-ink-2">
-                    {note.prompt && <span className="block font-serif text-accent italic">{note.prompt}</span>}
-                    {note.text}
-                    {note.photo_id && (
-                      <span className="relative mt-1.5 block w-24">
-                        <button
-                          type="button"
-                          onClick={() => editor.current?.insertPhoto(note.photo_id as string)}
-                          disabled={!loaded || formulating}
-                          title={t('write.noteInsert')}
-                          aria-label={t('write.noteInsert')}
-                          className="block overflow-hidden rounded-lg ring-accent transition hover:ring-2 focus-visible:ring-2 disabled:opacity-50"
-                        >
-                          <img src={photoUrl(note.photo_id, true)} alt={t('photos.alt')} className="h-16 w-24 object-cover object-center" draggable={false} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            const withPhotos = notes.filter((item) => item.photo_id)
-                            viewNotePhotos(withPhotos.map((item) => ({ id: item.photo_id as string })), Math.max(0, withPhotos.findIndex((item) => item.id === note.id)), event.currentTarget)
-                          }}
-                          className="absolute right-1 bottom-1 rounded-full bg-black/55 p-1 text-white hover:bg-black/70"
-                          aria-label={t('photoView.open')}
-                        >
-                          <ZoomIn size={13} aria-hidden />
-                        </button>
-                      </span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {loaded && <AddNote date={date} disabled={formulating} onAdded={(note) => setNotes((current) => (current.some((item) => item.id === note.id) ? current : [...current, note]))} />}
-        </section>
         {loaded && (
           <ElsewhereCard
             date={date}
@@ -1175,18 +1152,6 @@ export default function WritePage() {
       <div className="fixed inset-x-0 z-30 border-t border-line bg-sheet/95 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden" style={{ bottom: inset }}>
         <SaveButton className="h-11 w-full px-5 text-[0.95rem]" onSave={() => void save()} disabled={!canSave} saving={saving} />
       </div>
-
-      {askingFirst && (
-        <FollowupDialog
-          date={date}
-          onClose={() => setAskingFirst(false)}
-          onDone={() => {
-            setAskingFirst(false)
-            // The answers are notes of the day now: they show beside the page, and the AI writes from all of them.
-            void diaryApi.notes(date).then(setNotes, () => undefined).finally(() => ask(length))
-          }}
-        />
-      )}
 
       {stale && (
         <Dialog title={t('write.staleTitle')} onClose={() => navigate(`/tag/${date}`)}>

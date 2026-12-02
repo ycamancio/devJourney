@@ -52,7 +52,7 @@ def test_a_v12_database_comes_to_v13_whole_and_keeps_templates(client: TestClien
         assert migrated == schema_of(connection)
     # The old data reads as before, and the templates work on the migrated database.
     assert client.get("/api/days/2026-10-07").json()["title"] == "Kastanien"
-    assert client.get("/api/templates").json() == {"templates": [], "default": None, "revision": -1}
+    assert client.get("/api/templates").json() == {"templates": [], "default": None, "mode": "template", "revision": -1}
     sections = [{"heading": "Was nehme ich mit?", "question": ""}]
     kept = client.put("/api/templates", json={"templates": [{"name": "Mitnehmen", "sections": sections}],
                                               "default": None, "revision": -1})

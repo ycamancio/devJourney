@@ -1,6 +1,6 @@
 """Writing prompts: small questions for the days when nothing comes to mind.
 
-Six groups ship with nexdiary, each in German and English; a person switches groups on and off and adds questions of
+Six groups ship with nexdiary, in English; a person switches groups on and off and adds questions of
 their own. What a person chose is sealed with their data key like the diary (``WritingPrompts``): the own questions
 say something about the person, and so do the groups.
 
@@ -44,12 +44,6 @@ SETS: list[dict[str, Any]] = [
     {
         "id": "schoen",
         "on": True,
-        "de": ("Schöne Momente", [
-            "Was hat dich heute glücklich gemacht?",
-            "Worüber hast du heute gelacht?",
-            "Welcher Moment von heute soll bleiben?",
-            "Was war heute leichter als gedacht?",
-        ]),
         "en": ("Lovely moments", [
             "What made you happy today?",
             "What did you laugh about today?",
@@ -60,12 +54,6 @@ SETS: list[dict[str, Any]] = [
     {
         "id": "gefuehle",
         "on": True,
-        "de": ("Gefühle", [
-            "Was hat dich heute traurig gemacht?",
-            "Was hat dich geärgert, und warum?",
-            "Wovor hattest du heute Angst?",
-            "Was liegt dir gerade auf dem Herzen?",
-        ]),
         "en": ("Feelings", [
             "What made you sad today?",
             "What annoyed you, and why?",
@@ -76,12 +64,6 @@ SETS: list[dict[str, Any]] = [
     {
         "id": "wuensche",
         "on": True,
-        "de": ("Wünsche und Ziele", [
-            "Was ist gerade dein größter Wunsch?",
-            "Worauf freust du dich?",
-            "Was möchtest du morgen anders machen?",
-            "Wo willst du in einem Jahr stehen?",
-        ]),
         "en": ("Wishes and goals", [
             "What is your biggest wish right now?",
             "What are you looking forward to?",
@@ -92,11 +74,6 @@ SETS: list[dict[str, Any]] = [
     {
         "id": "dank",
         "on": True,
-        "de": ("Dankbarkeit", [
-            "Wofür bist du heute dankbar?",
-            "Wer hat dir heute gutgetan?",
-            "Welche Kleinigkeit hat deinen Tag besser gemacht?",
-        ]),
         "en": ("Gratitude", [
             "What are you grateful for today?",
             "Who was good for you today?",
@@ -106,11 +83,6 @@ SETS: list[dict[str, Any]] = [
     {
         "id": "menschen",
         "on": False,
-        "de": ("Familie und Freunde", [
-            "Mit wem hast du heute gern Zeit verbracht?",
-            "Wem möchtest du mal wieder schreiben?",
-            "Was hat jemand heute Schönes zu dir gesagt?",
-        ]),
         "en": ("Family and friends", [
             "Who did you enjoy spending time with today?",
             "Who would you like to write to again?",
@@ -120,11 +92,6 @@ SETS: list[dict[str, Any]] = [
     {
         "id": SUNDAY,
         "on": False,
-        "de": ("Rückblick am Sonntag", [
-            "Was war das Beste an dieser Woche?",
-            "Was hast du diese Woche gelernt?",
-            "Was nimmst du dir für nächste Woche vor?",
-        ]),
         "en": ("Looking back on Sunday", [
             "What was the best thing about this week?",
             "What did you learn this week?",
@@ -137,8 +104,8 @@ _OWN_ID = re.compile(r"^own\.[0-9a-f]{12}$")
 
 
 def language_of(code: str) -> str:
-    """The language the shipped questions come in: German for German, English for every other."""
-    return "de" if (code or "").split("-")[0].lower() == "de" else "en"
+    """The language the shipped questions come in: English, for every language."""
+    return "en"
 
 
 def default_choice() -> dict[str, Any]:
@@ -316,7 +283,7 @@ def _groups(choice: dict[str, Any], day: date) -> tuple[list[str], list[str]]:
     for entry in SETS:
         if entry["id"] not in choice["sets"]:
             continue
-        ids = [f"{entry['id']}.{index}" for index in range(len(entry["de"][1]))]
+        ids = [f"{entry['id']}.{index}" for index in range(len(entry["en"][1]))]
         if entry["id"] == SUNDAY:
             if sunday:
                 first.extend(ids)
@@ -328,8 +295,8 @@ def _groups(choice: dict[str, Any], day: date) -> tuple[list[str], list[str]]:
 
 def _answered(db: Session, account_id: int, dek: bytes, day: str, choice: dict[str, Any]) -> set[str]:
     """The ids answered on a day. A note keeps the id of its question; a note from before the ids is known by its
-    words in either language."""
-    by_words = {text: qid for lang in ("de", "en") for qid, text in _shipped(lang).items()}
+    words."""
+    by_words = {text: qid for qid, text in _shipped("en").items()}
     by_words.update({entry["text"]: entry["id"] for entry in choice["own"]})
     found: set[str] = set()
     for note in diary.list_notes(db, account_id, dek, day):

@@ -1,5 +1,5 @@
 /**
- * "Fotos dazulegen" on an older day (A1): in "Tag lesen" and in the writing view, several photos at once go to that
+ * "Add photos" on an older day (A1): in "Reading a day" and in the writing view, several photos at once go to that
  * day and stand under the text; none becomes the cover, which stays as it was. The notice says so. A locked day has no
  * button for it. The attachments of the day stand beneath the photos, above the tags.
  */
@@ -141,7 +141,7 @@ describe('reading a day', () => {
     // The cover stays: nothing about the day itself is sent.
     expect(calls.filter((call) => call.url === `/api/days/${DATE}` && call.method === 'PUT')).toHaveLength(0)
     await eventually(() => expect([...box.querySelectorAll('img')].filter((img) => img.getAttribute('src')?.startsWith('/api/photos/')).map((img) => img.getAttribute('src'))).toEqual([`/api/photos/${hex(1)}/preview`, `/api/photos/${hex(2)}/preview`]))
-    expect(notice).toBe('2 Fotos dazugelegt. Das Titelbild bleibt.')
+    expect(notice).toBe('2 photos added. The cover stays.')
   })
 
   it('offers neither the photos nor attaching on a locked day', async () => {
@@ -157,7 +157,7 @@ describe('reading a day', () => {
     expect(box.querySelector('[data-attachments]')!.textContent).toContain('Pilzführer')
     expect(box.querySelector('[data-attach]')).toBeNull()
     expect(box.querySelector('[data-photos-input]')).toBeNull()
-    expect(box.querySelector('button[aria-label="Anhang löschen"]')).toBeNull()
+    expect(box.querySelector('button[aria-label="Delete attachment"]')).toBeNull()
   })
 })
 
@@ -166,15 +166,15 @@ describe('writing a day', () => {
     day = null
     await show(`/tag/${DATE}/schreiben`, () => box.querySelector('[contenteditable]'))
     const card = box.querySelector('[data-attachments]')!
-    expect(card.querySelector('h2')!.textContent).toBe('Anhänge')
+    expect(card.querySelector('h2')!.textContent).toBe('Attachments')
     // The illustration is the cover while no photo is there.
-    const coverPhoto = () => box.querySelector('article img[alt="Titelbild"]')
+    const coverPhoto = () => box.querySelector('article img[alt="Cover"]')
     expect(coverPhoto()).toBeNull()
     await choosePhotos(['pilz.jpg'])
     expect(uploads()).toHaveLength(1)
     expect(new URL(uploads()[0].url, 'http://x').searchParams.get('date')).toBe(DATE)
     // Before, the first photo of a day became its cover by itself; laid onto the day it does not.
     expect(coverPhoto()).toBeNull()
-    expect(notice).toBe('Foto dazugelegt. Das Titelbild bleibt.')
+    expect(notice).toBe('Photo added. The cover stays.')
   })
 })

@@ -17,9 +17,9 @@ let root: Root
 let box: HTMLDivElement
 
 const SECTIONS: TemplateSection[] = [
-  { heading: 'Heute', question: 'Was war heute los?' },
-  { heading: 'Schönes', question: '' },
-  { heading: 'Dankbar', question: 'Wofür bin ich dankbar?' },
+  { heading: 'Today', question: 'What happened today?' },
+  { heading: 'Good things', question: '' },
+  { heading: 'Grateful', question: 'What am I grateful for?' },
 ]
 
 async function show(value: string, options: { sections?: TemplateSection[] | null; onChange?: (markdown: string) => void; onEmpty?: (empty: boolean) => void; handle?: React.RefObject<DiaryEditorHandle | null> } = {}): Promise<HTMLElement> {
@@ -29,14 +29,14 @@ async function show(value: string, options: { sections?: TemplateSection[] | nul
   root = createRoot(box)
   await act(async () => {
     root.render(
-      <DiaryEditor ref={options.handle} value={value} onChange={options.onChange ?? (() => undefined)} onEmptyChange={options.onEmpty} sections={options.sections} placeholder="Schreib einfach los …" label="Text des Tages" />,
+      <DiaryEditor ref={options.handle} value={value} onChange={options.onChange ?? (() => undefined)} onEmptyChange={options.onEmpty} sections={options.sections} placeholder="Just start writing …" label="Text of the day" />,
     )
   })
   return await until(() => box.querySelector<HTMLElement>('[contenteditable]'), 'the editor starting')
 }
 
 beforeAll(async () => {
-  await changeLanguage('de')
+  await changeLanguage('en')
   const empty = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) }) as DOMRect
   Range.prototype.getClientRects ??= (() => []) as unknown as Range['getClientRects']
   Range.prototype.getBoundingClientRect ??= empty
@@ -47,9 +47,9 @@ afterEach(() => {
   box.remove()
 })
 
-const FRAME = '## Heute\n\n## Schönes\n\n## Dankbar'
+const FRAME = '## Today\n\n## Good things\n\n## Grateful'
 
-/** The editor's content as the blocks it shows: `h2:Heute`, `p:` for an empty line. */
+/** The editor's content as the blocks it shows: `h2:Today`, `p:` for an empty line. */
 function blocks(editable: HTMLElement): string[] {
   return [...editable.children].map((node) => `${node.tagName.toLowerCase()}:${node.textContent ?? ''}`)
 }
@@ -57,24 +57,24 @@ function blocks(editable: HTMLElement): string[] {
 describe('the editor under a template', () => {
   it('gives every heading of the frame a line to write on', async () => {
     const editable = await show(FRAME, { sections: SECTIONS })
-    await eventually(() => expect(blocks(editable)).toEqual(['h2:Heute', 'p:', 'h2:Schönes', 'p:', 'h2:Dankbar', 'p:']), 'the lines')
+    await eventually(() => expect(blocks(editable)).toEqual(['h2:Today', 'p:', 'h2:Good things', 'p:', 'h2:Grateful', 'p:']), 'the lines')
   })
 
   it('gives a line only to a heading that has none, and only to the headings of the template', async () => {
-    const editable = await show('## Heute\n\nSchon etwas.\n\n## Schönes\n\n## Eigenes', { sections: SECTIONS })
-    await eventually(() => expect(blocks(editable)).toEqual(['h2:Heute', 'p:Schon etwas.', 'h2:Schönes', 'p:', 'h2:Eigenes']), 'the lines')
+    const editable = await show('## Today\n\nSchon etwas.\n\n## Good things\n\n## Own', { sections: SECTIONS })
+    await eventually(() => expect(blocks(editable)).toEqual(['h2:Today', 'p:Schon etwas.', 'h2:Good things', 'p:', 'h2:Own']), 'the lines')
   })
 
   it('shows the question of a section grey in the empty line below its heading, and in no other place', async () => {
     const editable = await show(FRAME, { sections: SECTIONS })
     await eventually(() => expect(editable.querySelectorAll('p.diary-hint')).toHaveLength(2), 'the hints')
     const hints = [...editable.querySelectorAll('p.diary-hint')]
-    expect(hints.map((item) => item.getAttribute('data-hint'))).toEqual(['Was war heute los?', 'Wofür bin ich dankbar?'])
+    expect(hints.map((item) => item.getAttribute('data-hint'))).toEqual(['What happened today?', 'What am I grateful for?'])
     // The hint belongs to the line right below the heading it answers: the second heading has no question, so no hint.
-    expect(hints.map((item) => item.previousElementSibling?.textContent)).toEqual(['Heute', 'Dankbar'])
+    expect(hints.map((item) => item.previousElementSibling?.textContent)).toEqual(['Today', 'Grateful'])
     // It is drawn from an attribute: no text of the page.
-    expect(editable.textContent).not.toContain('Was war heute los?')
-    expect(editable.textContent).not.toContain('Wofür bin ich dankbar?')
+    expect(editable.textContent).not.toContain('What happened today?')
+    expect(editable.textContent).not.toContain('What am I grateful for?')
   })
 
   it('takes the hint away as soon as something is written in the line, and brings it back when it is empty again', async () => {
@@ -101,9 +101,9 @@ describe('the editor under a template', () => {
     const editable = await show(FRAME, { sections: SECTIONS, handle, onChange: (markdown) => changes.push(markdown) })
     await eventually(() => expect(editable.querySelectorAll('p')).toHaveLength(3), 'the lines')
     const markdown = handle.current!.getMarkdown()!
-    expect(markdown).not.toContain('Was war heute los?')
+    expect(markdown).not.toContain('What happened today?')
     expect(markdown.replace(/\n{3,}/g, '\n\n')).toBe(FRAME)
-    expect(changes.every((text) => !text.includes('Was war heute los?'))).toBe(true)
+    expect(changes.every((text) => !text.includes('What happened today?'))).toBe(true)
   })
 
   it('counts as empty while only the headings of the template stand, and not any more when something is written', async () => {
@@ -125,14 +125,14 @@ describe('the editor under a template', () => {
 
   it('does not count a heading of other words as empty', async () => {
     const empties: boolean[] = []
-    await show('## Heute\n\n## Eigenes', { sections: SECTIONS, onEmpty: (empty) => empties.push(empty) })
+    await show('## Today\n\n## Own', { sections: SECTIONS, onEmpty: (empty) => empties.push(empty) })
     await eventually(() => expect(empties.at(-1)).toBe(false), 'a page with a heading of its own')
   })
 
   it('is the editor it always was without a template: no lines made, no hints, a lone heading is a page', async () => {
     const empties: boolean[] = []
     const editable = await show(FRAME, { onEmpty: (empty) => empties.push(empty) })
-    expect(blocks(editable)).toEqual(['h2:Heute', 'h2:Schönes', 'h2:Dankbar'])
+    expect(blocks(editable)).toEqual(['h2:Today', 'h2:Good things', 'h2:Grateful'])
     expect(editable.querySelector('.diary-hint')).toBeNull()
     expect(empties.at(-1)).toBe(false)
   })

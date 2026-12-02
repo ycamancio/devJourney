@@ -1,5 +1,5 @@
 /**
- * The card "Aus deinen anderen Apps" in the writing view (Entwurf, module verbinden): shown only where nextime,
+ * The card "From your other apps" in the writing view (Entwurf, module verbinden): shown only where nextime,
  * nextasks or nexfolk is connected; the events and tasks of the day; a partner that does not answer says so; a person
  * from nexfolk is handed to the page on a tap, with its id (the page puts the mention and the tag, V33).
  */
@@ -64,7 +64,7 @@ it('shows the events and the tasks done, and says when an app does not answer', 
   }
   await show()
   expect(box.querySelector('[data-elsewhere="nextime"]')!.textContent).toContain('Zahnarzt')
-  expect(box.querySelector('[data-elsewhere="nextasks"]')!.textContent).toContain('nextasks ist gerade nicht erreichbar.')
+  expect(box.querySelector('[data-elsewhere="nextasks"]')!.textContent).toContain('nextasks cannot be reached right now.')
   expect(box.querySelector('[data-elsewhere="nexfolk"]')).toBeNull()
   expect(calls).toEqual(['/api/elsewhere/day?date=2026-10-06'])
 })

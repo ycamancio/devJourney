@@ -9,12 +9,13 @@
  * the day ("Fotos dazulegen", several at once, from the device or the own Immich), which never become its cover. A
  * locked day shows its attachments and takes nothing new.
  */
-import { ChevronDown, Crop, Heart, ImageIcon, Loader2, Lock, PenLine, Share2, Sparkles, Trash2 } from 'lucide-react'
+import { Crop, Heart, ImageIcon, Loader2, Lock, PenLine, Share2, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
-import { ApiError, diaryApi, familyApi, immichApi, journalApi, photosApi, photoUrl, sharingApi, type CoverCropValue, type DayPage, type DayShares, type FamilyCard, type ImmichEntry, type ImmichPhoto, type JournalDay, type Note, type Photo, type ValueDef } from '../api/client'
+import { ApiError, diaryApi, familyApi, immichApi, journalApi, photosApi, photoUrl, sharingApi, type CoverCropValue, type DayPage, type DayShares, type FamilyCard, type ImmichEntry, type ImmichPhoto, type JournalDay, type Note, type Photo } from '../api/client'
+import { KindBadge } from '../components/EntryKind'
 import { Attachments } from '../components/Attachments'
 import { Avatar } from '../components/Avatar'
 import { CoverCropDialog } from '../components/CropEditor'
@@ -24,12 +25,12 @@ import { ImmichPicker } from '../components/ImmichPicker'
 import { Markdown } from '../components/Markdown'
 import { useOwnPhotoViewer } from '../components/ownPhotoViewer'
 import { useDeletePhotos } from '../components/PhotoDelete'
-import { PhotoGallery, PhotoTile } from '../components/PhotoViews'
+import { PhotoGallery } from '../components/PhotoViews'
 import { ShareDialog } from '../components/ShareDialog'
 import { FamilyOfDay } from '../components/TodayExtras'
 import { YearAgo } from '../components/YearAgo'
 import { CoverImage, CoverPicker } from '../covers/Cover'
-import { addDays, longDate, timeOf, yearBefore } from '../lib/dates'
+import { addDays, longDate, yearBefore } from '../lib/dates'
 import { errorText } from '../lib/errors'
 import { nameOf } from '../lib/people'
 import { uploadPhoto } from '../lib/upload'
@@ -39,7 +40,7 @@ import { useAuth } from '../state/auth'
 import { useDayAttachments } from '../state/attachments'
 import { useImmichDay, useImmichReady } from '../state/immich'
 
-type Loaded = { day: DayPage; notes: Note[]; photos: Photo[]; values: ValueDef[]; shares: DayShares }
+type Loaded = { day: DayPage; notes: Note[]; photos: Photo[]; shares: DayShares }
 
 export function EntryPage() {
   const { date = '' } = useParams()
@@ -52,7 +53,6 @@ export function EntryPage() {
   const [data, setData] = useState<Loaded | null>(null)
   const [missing, setMissing] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const [raw, setRaw] = useState(false)
   const [share, setShare] = useState(false)
   const [locking, setLocking] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -76,8 +76,8 @@ export function EntryPage() {
 
   const load = useCallback(async () => {
     try {
-      const [day, notes, photos, values, shares] = await Promise.all([diaryApi.day(date), diaryApi.notes(date), photosApi.list(date), diaryApi.values(), sharingApi.ofDay(date)])
-      setData({ day, notes, photos, values, shares })
+      const [day, notes, photos, shares] = await Promise.all([diaryApi.day(date), diaryApi.notes(date), photosApi.list(date), sharingApi.ofDay(date)])
+      setData({ day, notes, photos, shares })
       setMissing(false)
     } catch (error) {
       if (error instanceof ApiError && (error.code === 'not_found' || error.code === 'date_invalid' || error.code === 'date_in_future')) setMissing(true)
@@ -87,7 +87,6 @@ export function EntryPage() {
 
   useEffect(() => {
     setData(null)
-    setRaw(false)
     void load()
     setFamily(null)
     // Never a reason for the day not to show: without it, the page is as it was.
@@ -199,14 +198,13 @@ export function EntryPage() {
     )
   if (!data) return <div className="page pt-10 pb-28 lg:pb-12">{problem && <p className="text-sm text-bad">{errorText(problem)}</p>}</div>
 
-  const { day, notes, photos, values, shares } = data
+  const { day, notes, photos, shares } = data
   const onNotes = new Set(notes.map((note) => note.photo_id).filter(Boolean))
   const coverPhoto = day.cover.startsWith('photo:') ? day.cover.slice('photo:'.length) : null
   const inText = new Set(textPhotoIds(day.text))
   const dayPhotos = photos.filter((photo) => !photo.on_note && !onNotes.has(photo.id) && photo.id !== coverPhoto && !inText.has(photo.id))
   // A cover taken from the notes goes to whoever the day is shared with, notes or not: the dialog says so.
   const coverFromNotes = coverPhoto !== null && (onNotes.has(coverPhoto) || photos.some((photo) => photo.id === coverPhoto && photo.on_note))
-  const rated = values.filter((value) => day.values[value.id] !== undefined)
   /** The big view runs through all the photos of this day. */
   const openPhoto = (id: string, opener: HTMLElement) => viewOwn(photos.map((photo) => ({ id: photo.id })), Math.max(0, photos.findIndex((photo) => photo.id === id)), opener)
   const zone = me?.profile?.timezone
@@ -260,6 +258,9 @@ export function EntryPage() {
         </div>
         <div className="px-6 py-8 sm:px-12 sm:py-10">
           <p className="text-sm font-semibold tracking-wide text-muted uppercase">{longDate(day.date, i18n.language, true)}</p>
+          <div className="mt-2">
+            <KindBadge note={day} />
+          </div>
           <h1 className="mt-1 mb-6 font-display text-3xl font-semibold tracking-tight break-words sm:text-[2.6rem] sm:leading-tight">{day.title || t('journal.untitled')}</h1>
           <Markdown text={day.text} mention={mention} />
           {dayPhotos.length > 0 && (
@@ -290,19 +291,6 @@ export function EntryPage() {
             ))}
           </div>
         </div>
-        {rated.length > 0 && (
-          <div className="grid grid-cols-2 gap-px border-t border-line bg-line sm:grid-cols-4">
-            {rated.map((value) => (
-              <div key={value.id} className="bg-sheet px-5 py-4">
-                <div className="text-xs font-semibold text-muted">{value.name}</div>
-                <div className="mt-0.5 flex items-baseline gap-1">
-                  <span className="font-display text-2xl font-semibold text-accent">{day.values[value.id]}</span>
-                  <span className="text-sm text-muted">/10</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
         <div className="border-t border-line px-6 py-4 sm:px-12">
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
             <span className="inline-flex items-center gap-2">
@@ -331,26 +319,7 @@ export function EntryPage() {
                 </span>
               )}
             </span>
-            {notes.length > 0 && (
-              <button type="button" onClick={() => setRaw(!raw)} aria-expanded={raw} className="inline-flex items-center gap-1 font-semibold hover:text-ink">
-                {day.written_by === 'ai' && <Sparkles size={13} aria-hidden />} {t('entry.notes')} <ChevronDown size={15} className={raw ? 'rotate-180' : ''} aria-hidden />
-              </button>
-            )}
           </div>
-          {raw && (
-            <ul className="mt-3 space-y-2 rounded-xl bg-sheet-2 p-4 text-sm">
-              {notes.map((note) => (
-                <li key={note.id} className="flex gap-3">
-                  <span className="w-10 shrink-0 font-bold text-muted tabular-nums">{timeOf(note.created_at, zone)}</span>
-                  <span className="min-w-0 text-ink-2">
-                    {note.prompt && <span className="block text-xs font-semibold text-muted">{note.prompt}</span>}
-                    {note.text && <span className="break-words whitespace-pre-line">{note.text}</span>}
-                    {note.photo_id && <PhotoTile src={photoUrl(note.photo_id, true)} alt={t('photos.alt')} onOpen={(opener) => openPhoto(note.photo_id as string, opener)} className="mt-1.5 h-16 w-24 rounded-lg" imageClassName="h-full w-full" />}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       </article>
       {family && (

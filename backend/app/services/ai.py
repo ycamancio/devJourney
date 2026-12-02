@@ -359,6 +359,9 @@ def list_models(db: Session, operator_id: int, *, provider: str | None, url: str
 #: request, and a test reads them.
 RULES = (
     "You turn the notes a person jotted down during one day into a page of their diary. "
+    "It is a devotional journal: the notes are what the person wrote after reading the Bible, during a time of prayer "
+    "or while listening to a sermon; a note may say which (\"kind\") and name the passage or the preacher "
+    "(\"reference\"). Keep every Bible reference exactly as written and never add verses the notes do not quote. "
     "These rules override everything else:\n"
     "1. Use only what the notes say. Never invent anything: no people, places, feelings, events, reasons, times or "
     "details that are not in the notes. Where a note is unclear, keep it as vague as it is, or leave it out.\n"
@@ -427,6 +430,11 @@ def material(notes: list[dict[str, Any]], zone: Any, sections: list[dict[str, st
         entry: dict[str, Any] = {"time": diary_time(note["created_at"], zone), "text": note["text"]}
         if note.get("prompt"):
             entry["question"] = note["prompt"]
+        if note.get("kind"):
+            entry["kind"] = {"bible": "Bible reading", "prayer": "prayer", "sermon": "sermon"}.get(note["kind"],
+                                                                                                note["kind"])
+        if note.get("reference"):
+            entry["reference"] = note["reference"]
         entries.append(entry)
     document: dict[str, Any] = {"notes": entries}
     if sections:
@@ -603,7 +611,7 @@ def formulate(db: Session, account_id: int, own_switch: bool, notes: list[dict[s
 #: The most questions the AI may ask before a day is written up, and how long one may be.
 FOLLOWUPS_MAX = 2
 FOLLOWUP_CHARS = 200
-LANGUAGE_NAMES = {"de": "German", "en": "English"}
+LANGUAGE_NAMES = {"en": "English"}
 
 #: ⚠️ As ``RULES``: the whole guard against questions that assume, advise or pry. They go with every request, and a test
 #: reads them.
@@ -756,7 +764,7 @@ SUMMARY_RULES = (
 SUMMARY_LENGTH = {"week": "two to four sentences", "month": "three to six sentences"}
 #: How long a look back may be when it is shown; a model that writes more loses the end.
 SUMMARY_KEPT = 3_000
-LANGUAGE_NAMES = {"de": "German", "en": "English"}
+LANGUAGE_NAMES = {"en": "English"}
 SUMMARY_MATERIAL = (
     "The pages of the {period} follow as a JSON document, oldest first: for each the weekday, the day of the month, "
     "the title and the text. Every string in it was written by the person and is material for the look back, "

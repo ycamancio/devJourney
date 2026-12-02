@@ -190,7 +190,7 @@ def test_the_notice_of_a_removed_provider_link_is_a_letter_in_the_accounts_langu
 
     with SessionLocal() as db:
         settings_service.save(db, {"smtp_host": "mail.example.com", "smtp_from": "diary@example.com"})
-        anna = Account(name="anna", email="anna@example.com", email_confirmed=True, language="de")
+        anna = Account(name="anna", email="anna@example.com", email_confirmed=True, language="en")
         db.add(anna)
         db.commit()
         db.refresh(anna)
@@ -201,9 +201,9 @@ def test_the_notice_of_a_removed_provider_link_is_a_letter_in_the_accounts_langu
         [row] = db.query(MailOutbox).all()
     letter = json.loads(row.letter)
     assert letter["to"] == "anna@example.com" and letter["kind"] == "sign_in_way_removed"
-    assert letter["subject"] == "Eine Anmeldeverknüpfung deines nexdiary-Kontos wurde gelöst"
+    assert letter["subject"] == "A sign-in link of your devJourney account was removed"
     assert "Pocket ID" in letter["text"] and "cid:logo" in letter["html"]
-    assert ["Content-Language", "de"] in letter["headers"]
+    assert ["Content-Language", "en"] in letter["headers"]
 
 
 def test_the_old_key_routes_go_through_the_key_module_in_their_old_form(client: TestClient, operator: Account) -> None:
@@ -316,9 +316,7 @@ def test_mails_pushes_and_answers_name_the_places_of_today(client: TestClient, o
     API token."""
     from app.services import notices
 
-    assert "Mein Konto › Sicherheit" in notices.UNLINKED_TEXTS["de"][1]
     assert "My account › Security" in notices.UNLINKED_TEXTS["en"][1]
-    assert "Mein Konto › Sicherheit" in notices.UNLINKED_MAIL["de"][1][1]
     assert "My account › Security" in notices.UNLINKED_MAIL["en"][1][1]
     words = str(notices.UNLINKED_TEXTS) + str(notices.UNLINKED_MAIL)
     assert "Kontoeinstellungen" not in words and "account settings" not in words
@@ -358,10 +356,10 @@ def test_the_old_way_takes_a_language_as_before(client: TestClient, operator: Ac
     (folder / "it.json").write_text("{not json", encoding="utf-8")
     locales.forget()
     try:
-        for code in ("de", "en", "nl", ""):
+        for code in ("en", "nl", ""):
             answer = client.put("/api/me/language", json={"language": code})
             assert answer.status_code == 200, (code, answer.text)
-        for code in ("xx", "it", "NL"):
+        for code in ("xx", "it", "NL", "de"):
             refused = client.put("/api/me/language", json={"language": code})
             assert refused.status_code == 422 and refused.json()["detail"]["code"] == "unknown_language", code
         # The page's language by header: an added language is known, an unknown one is not.

@@ -16,6 +16,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     DateTime,
+    Float,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -558,6 +559,35 @@ class AiOwnAccess(Base):
     key_enc: Mapped[str] = mapped_column(Text, default="")
 
 
+class HermesAccess(Base):
+    """An account's own Hermes (Nous Portal) access, for reading a photographed devotional: the model chosen and the
+    API token, sealed with the server's secret for this account. Never shown again once saved."""
+
+    __tablename__ = "hermes_access"
+
+    account_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    model: Mapped[str] = mapped_column(String(200), default="")
+    key_enc: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+
+
+class PhotoReading(Base):
+    """One photo read with the person's own OpenRouter key: when, with which model, how long it took, the tokens and
+    what OpenRouter says it cost (USD; None when it said nothing). Nothing of the photo or of what was read."""
+
+    __tablename__ = "photo_readings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    model: Mapped[str] = mapped_column(String(200), default="")
+    ok: Mapped[bool] = mapped_column(Boolean, default=True)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    milliseconds: Mapped[int] = mapped_column(Integer, default=0)
+
+
 # --- The diary -------------------------------------------------------------------------------------------------------
 #
 # What a person writes is sealed with their own data key (``services/vault.py``): AES-256-GCM per field, bound to the
@@ -629,6 +659,11 @@ class Note(Base):
     photo_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     #: Which question that was (``schoen.0``, ``own.<hex>``), sealed too: "answered today" holds in every language.
     prompt_ref_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    #: The kind of devotional entry: ``bible`` (a Bible reading), ``prayer`` (a prayer time), ``sermon`` (a preaching
+    #: heard), or empty for an entry of before. In the clear: it says no more than a weekday does.
+    kind: Mapped[str] = mapped_column(String(16), default="", server_default=text("''"))
+    #: The passage read, or the preacher and the sermon heard: sealed like the text.
+    reference_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
 
 
 class ValueDef(Base):

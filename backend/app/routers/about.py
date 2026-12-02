@@ -17,7 +17,7 @@ REPO_URL = updates.REPO_URL
 
 #: The summaries of 0.12.0.
 SUMMARIES = {
-    "about": "About nexdiary",
+    "about": "About devJourney",
     "update_state": "Whether a newer nexdiary is out (asked once a day)",
     "check_now": "Ask now, also with the daily check off",
     "switch": "Switch the daily check",

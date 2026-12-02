@@ -33,7 +33,7 @@ import { FamilyCard, GoalCard } from './settings/PersonalCards'
 import { PromptsCard } from './settings/PromptsCard'
 import { AccountNotices, SecurityCard } from './settings/SecurityCards'
 import { TemplatesCard } from './settings/TemplatesCard'
-import { ValuesCard } from './settings/ValuesCard'
+import { HermesCard } from './settings/HermesCard'
 
 export function AccountArea({ part }: { part: AccountSlug }) {
   const { me } = useAuth()
@@ -60,7 +60,6 @@ export function AccountArea({ part }: { part: AccountSlug }) {
       return (
         <>
           <GoalCard />
-          <ValuesCard />
           <PromptsCard />
           <TemplatesCard />
           <FamilyCard />
@@ -68,6 +67,8 @@ export function AccountArea({ part }: { part: AccountSlug }) {
       )
     case 'ai':
       return <AiPart me={me} />
+    case 'hermes':
+      return <HermesCard />
     default:
       return null
   }

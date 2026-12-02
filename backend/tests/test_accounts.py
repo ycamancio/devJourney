@@ -25,9 +25,9 @@ def test_the_first_account_is_the_operator_and_only_the_first(client: TestClient
     assert client.get("/api/setup").json()["needs_setup"] is True
     short = client.post("/api/setup", json={"code": SETUP_CODE, "name": "boss", "password": "short"})
     assert short.status_code == 422 and short.json()["detail"]["code"] == "password_too_short"
-    made = client.post("/api/setup", json={"code": SETUP_CODE, "name": "Boss", "password": GOOD, "language": "de"})
+    made = client.post("/api/setup", json={"code": SETUP_CODE, "name": "Boss", "password": GOOD, "language": "en"})
     assert made.status_code == 200
-    assert made.json()["name"] == "boss" and made.json()["role"] == OPERATOR and made.json()["language"] == "de"
+    assert made.json()["name"] == "boss" and made.json()["role"] == OPERATOR and made.json()["language"] == "en"
     # Signed in right away.
     assert client.get("/api/auth/me").json()["name"] == "boss"
     assert client.get("/api/setup").json()["needs_setup"] is False
@@ -190,9 +190,10 @@ def test_a_wrong_current_password_counts_like_a_wrong_sign_in(client: TestClient
 
 def test_the_own_language(client: TestClient) -> None:
     sign_in(client, make_account("anna"))
-    assert client.put("/api/me/language", json={"language": "de"}).json()["language"] == "de"
-    assert client.get("/api/auth/me").json()["language"] == "de"
+    assert client.put("/api/me/language", json={"language": "en"}).json()["language"] == "en"
+    assert client.get("/api/auth/me").json()["language"] == "en"
     assert client.put("/api/me/language", json={"language": "xx"}).status_code == 422
+    assert client.put("/api/me/language", json={"language": "de"}).status_code == 422, "German is no longer shipped"
     assert client.put("/api/me/language", json={"language": ""}).json()["language"] == ""
 
 

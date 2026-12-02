@@ -186,8 +186,6 @@ def _short_date(value: object, language: str) -> str:
         moment = datetime.fromisoformat(str(value))
     except ValueError:
         return str(value)
-    if language.startswith("de"):
-        return f"{moment.day}.{moment.month}.{moment.year}"
     return moment.strftime("%d %b %Y").lstrip("0")
 
 

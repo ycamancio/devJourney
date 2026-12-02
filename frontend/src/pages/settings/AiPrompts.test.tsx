@@ -17,7 +17,7 @@ import { PromptsCard } from './PromptsCard'
 import { idle } from '../../test/wait'
 
 const me = {
-  id: 1, name: 'jule', display_name: 'Jule', role: 'operator', sign_in: 'password', email: '', language: 'de', two_factor: true,
+  id: 1, name: 'jule', display_name: 'Jule', role: 'operator', sign_in: 'password', email: '', language: 'en', two_factor: true,
   totp: true, passkeys: 0, two_factor_recovery_left: 8, avatar: null, version: '0.1.0', whats_new_seen: '',
   profile: { mode: 'system', layout: 'page', quick_start: true, journal: 'blog', timezone: 'Europe/Berlin', timezone_source: 'browser', ai: true },
 } as Me
@@ -158,23 +158,23 @@ describe('the AI under Server', () => {
 describe('the writing prompts under General', () => {
   it('switches groups, adds and removes own questions, and switches questions off', async () => {
     await show(<PromptsCard />)
-    expect(box.textContent).toContain('„Schöne Momente 1?“ und 2 weitere')
+    expect(box.textContent).toContain('"Schöne Momente 1?" and 2 more')
     await click(field('Familie und Freunde'))
     expect([calls.at(-1)!.method, calls.at(-1)!.url, calls.at(-1)!.body]).toEqual(['PUT', '/api/prompts/sets/menschen', { on: true }])
-    type(field('Neue Frage')!, 'Was hat Mia heute gesagt?')
+    type(field('New question')!, 'Was hat Mia heute gesagt?')
     await act(async () => box.querySelector('form')!.requestSubmit())
     await idle()
     expect([calls.at(-1)!.method, calls.at(-1)!.url, calls.at(-1)!.body]).toEqual(['POST', '/api/prompts/own', { text: 'Was hat Mia heute gesagt?' }])
     // What the server holds now, the question of the other tab included.
     expect(box.textContent).toContain('Was hat Mia heute gesagt?')
     expect(box.textContent).toContain('Aus dem anderen Tab?')
-    await click(button('Frage entfernen: Was hat Mia heute gesagt?'))
+    await click(button('Remove the question: Was hat Mia heute gesagt?'))
     expect([calls.at(-1)!.method, calls.at(-1)!.url]).toEqual(['DELETE', '/api/prompts/own/own.bbbbbbbbbbbb'])
     expect(box.textContent).toContain('Aus dem anderen Tab?')
     expect(calls.filter((call) => call.body && ('own' in call.body || 'sets' in call.body))).toEqual([])
     await click(box.querySelector<HTMLInputElement>('[data-testid="prompts-show"]')!)
     expect(calls.at(-1)!.body).toEqual({ on: false })
-    expect(box.textContent).not.toContain('Welche Fragen')
+    expect(box.textContent).not.toContain('Which questions')
   })
 })
 

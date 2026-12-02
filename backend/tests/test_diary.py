@@ -181,8 +181,8 @@ def test_today_brings_notes_page_values_and_the_streak(client: TestClient, accou
     assert today["date"] == "2026-10-06"
     assert [item["text"] for item in today["notes"]] == ["heute"]
     assert today["day"] is None and today["streak"] == 3
-    assert [value["name"] for value in today["values"]][:4] in (
-        ["Mood", "Health", "Sleep", "Work day"], ["Stimmung", "Gesundheit", "Schlaf", "Arbeitstag"])
+    # The devotional journal has no ratings: "Today" asks for none.
+    assert today["values"] == []
     client.put("/api/days/2026-10-06", json={"text": "heute auch"})
     assert client.get("/api/today").json()["streak"] == 4
 
@@ -304,12 +304,12 @@ def test_two_changes_of_a_standing_day_at_once_lose_neither(account: Account) ->
 # --- Values ---------------------------------------------------------------------------------------------------------
 
 
-def test_the_starting_values_come_once_in_the_account_s_language(client: TestClient, account: Account) -> None:
-    client.put("/api/me/language", json={"language": "de"})
+def test_the_starting_values_come_once_in_english(client: TestClient, account: Account) -> None:
+    client.put("/api/me/language", json={"language": "en"})
     first = client.get("/api/values").json()
     assert [(item["name"], item["low"], item["high"], item["active"]) for item in first] == [
-        ("Stimmung", "mies", "super", True), ("Gesundheit", "krank", "topfit", True), ("Schlaf", "kaum", "erholt", True),
-        ("Arbeitstag", "zäh", "richtig gut", True), ("Beziehung", "schwierig", "innig", False)]
+        ("Mood", "awful", "great", True), ("Health", "ill", "in top form", True), ("Sleep", "barely", "rested", True),
+        ("Work day", "a slog", "really good", True), ("Relationship", "difficult", "close", False)]
     for item in first:
         assert client.delete(f"/api/values/{item['id']}").status_code == 204
     assert client.get("/api/values").json() == [], "deleted values do not come back"
@@ -329,14 +329,14 @@ def test_the_starting_values_are_laid_out_once_when_two_ask_at_once(account: Acc
     def ask() -> None:
         start.wait()
         with SessionLocal() as db:
-            diary.ensure_values(db, row, dek, "de")
+            diary.ensure_values(db, row, dek, "en")
 
     threads = [threading.Thread(target=ask) for _ in range(2)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
-    assert count(ValueDef) == len(diary.STARTING_VALUES["de"])
+    assert count(ValueDef) == len(diary.STARTING_VALUES["en"])
 
 
 def test_values_are_added_changed_ordered_switched_and_deleted(client: TestClient, account: Account) -> None:
@@ -429,6 +429,29 @@ def test_the_search_finds_titles_texts_tags_and_notes_whatever_the_case(client: 
     for wrong, code in (("   ", "search_empty"), ("x" * (diary.SEARCH_MAX + 1), "search_too_long")):
         answer = client.post("/api/search", json={"q": wrong})
         assert answer.status_code == 422 and answer.json()["detail"]["code"] == code
+
+
+def test_the_search_finds_a_book_in_the_reference_and_days_by_their_date(client: TestClient,
+                                                                         account: Account) -> None:
+    zone(client, "UTC")
+    client.put("/api/days/2026-10-04", json={"title": "Sonntag", "text": "Gnade.", "tags": [], "kind": "bible",
+                                             "reference": "John 3:16"})
+    client.put("/api/days/2025-03-09", json={"title": "Psalm", "text": "Ruhe.", "tags": []})
+
+    def found(query: str) -> list[tuple[str, str]]:
+        answer = client.post("/api/search", json={"q": query})
+        assert answer.status_code == 200
+        return [(hit["date"], hit["kind"]) for hit in answer.json()["results"]]
+
+    assert found("john") == [("2026-10-04", "reference")]
+    assert found("JOHN 3") == [("2026-10-04", "reference")]
+    for query in ("2026-10-04", "4.10.2026", "04.10.2026", "10/4/2026", "Oct 4", "october 4th, 2026", "4 Oktober",
+                  "october 2026"):
+        assert found(query) == [("2026-10-04", "date")], query
+    assert found("march 2025") == [("2025-03-09", "date")]
+    assert found("märz") == [("2025-03-09", "date")]
+    assert found("2026") == [("2026-10-04", "date")]
+    assert found("3:16") == [("2026-10-04", "reference")], "a verse is no date"
 
 
 def test_the_search_has_an_end(client: TestClient, account: Account, monkeypatch: pytest.MonkeyPatch) -> None:

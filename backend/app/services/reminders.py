@@ -47,14 +47,6 @@ _TIME = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
 
 #: What a reminder says, in the language of the device; the interface shows the same in its preview.
 TEXTS = {
-    "de": {
-        "daily": "Wie war dein Tag?",
-        "pause_one": "Seit gestern nichts geschrieben. Magst du kurz?",
-        "pause": "Seit {n} Tagen nichts geschrieben. Magst du kurz?",
-        "asked": " Heute gefragt: {question}",
-        "goal_one": "Noch 1 Eintrag für dein Wochenziel.",
-        "goal": "Noch {n} Einträge für dein Wochenziel.",
-    },
     "en": {
         "daily": "How was your day?",
         "pause_one": "Nothing written since yesterday. Fancy a few lines?",
@@ -64,7 +56,7 @@ TEXTS = {
         "goal": "{n} more entries for your weekly goal.",
     },
 }
-TITLE = "nexdiary"
+TITLE = "devJourney"
 #: Where a tap leads: the quick note on a phone, Today on a computer.
 TAP_PHONE = "/schnell"
 TAP_DESK = "/"
@@ -72,7 +64,8 @@ TAG = "reminder"
 
 
 def language_of(code: str) -> str:
-    return "de" if (code or "").split("-")[0].lower() == "de" else "en"
+    """The language of the server's texts: English, whatever the device asks for."""
+    return "en"
 
 
 # --- The choice of a person -----------------------------------------------------------------------------------------
@@ -253,12 +246,12 @@ def text(lang: str, mode: str, pause: int, question: str | None) -> str:
 
 
 def _questions(db: Session, account: Account, day: date, wanted: bool) -> dict[str, str | None]:
-    """The question of the day in both languages, when the person wants it along; none else."""
+    """The question of the day, when the person wants it along; none else."""
     if not wanted:
-        return {"de": None, "en": None}
+        return {"en": None}
     dek = vault.dek_for(account.id)
     out: dict[str, str | None] = {}
-    for lang in ("de", "en"):
+    for lang in ("en",):
         found = prompts.question_of_day(db, account.id, dek, day, lang)
         out[lang] = found["text"] if found else None
     return out

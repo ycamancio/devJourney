@@ -85,13 +85,6 @@ UID = re.compile(r"^[0-9a-f]{32}$")
 TAP = "/zeitkapseln"
 
 TEXTS = {
-    "de": {
-        "title": "Zeitkapsel",
-        "arrived": "{name} hat dir eine Zeitkapsel geschickt. Sie öffnet sich am {date}.",
-        "opened": "Eine Zeitkapsel von {name} hat sich geöffnet.",
-        "opened_self": "Dein Brief an dich selbst hat sich geöffnet.",
-        "opened_gone": "Eine Zeitkapsel von einem gelöschten Konto hat sich geöffnet.",
-    },
     "en": {
         "title": "Time capsule",
         "arrived": "{name} sent you a time capsule. It opens on {date}.",
@@ -103,7 +96,8 @@ TEXTS = {
 
 
 def language_of(code: str) -> str:
-    return "de" if (code or "").split("-")[0].lower() == "de" else "en"
+    """The language of the server's texts: English, whatever the device asks for."""
+    return "en"
 
 
 def check_uid(value: str) -> str:
@@ -1045,7 +1039,7 @@ def tidy_after_deletion(db: Session) -> list[str]:
 def _date_words(day: str, lang: str) -> str:
     moment = date.fromisoformat(day)
     month = notices.MONTHS[lang][moment.month - 1]
-    return f"{moment.day}. {month} {moment.year}" if lang == "de" else f"{moment.day} {month} {moment.year}"
+    return f"{moment.day} {month} {moment.year}"
 
 
 def _claim(db: Session, capsule_id: int, user_id: int, column: str) -> bool:

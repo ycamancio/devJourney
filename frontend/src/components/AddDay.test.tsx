@@ -1,5 +1,5 @@
 /**
- * "Tag nachtragen" in the journal: yesterday preselected in the person's zone, nothing after today, a day without a
+ * "Add a past day" in the journal: yesterday preselected in the person's zone, nothing after today, a day without a
  * page goes to the writing view, a day with one to reading it.
  */
 import { act } from 'react'
@@ -78,7 +78,7 @@ async function go(): Promise<string> {
 }
 
 beforeAll(async () => {
-  await changeLanguage('de')
+  await changeLanguage('en')
 })
 
 beforeEach(() => {
@@ -99,7 +99,7 @@ afterEach(() => {
 describe('adding a past day', () => {
   it('offers yesterday in the person zone and nothing after today', async () => {
     await show()
-    expect(box.textContent).toContain('Tag nachtragen')
+    expect(box.textContent).toContain('Add a past day')
     expect(field().value).toBe('2026-10-06')
     expect(field().max).toBe('2026-10-07')
   })

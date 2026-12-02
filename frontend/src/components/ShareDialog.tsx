@@ -13,14 +13,6 @@ import { nameOf } from '../lib/people'
 import { Avatar } from './Avatar'
 import { Dialog } from './Dialog'
 
-function Switch({ on, onChange, label }: { on: boolean; onChange: (value: boolean) => void; label: string }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-accent' : 'bg-line'}`}>
-      <span className={`absolute top-1 h-5 w-5 rounded-full bg-sheet shadow transition-all ${on ? 'left-6' : 'left-1'}`} />
-    </button>
-  )
-}
-
 /** From this many people on, a field to find one. */
 const SEARCH_FROM = 8
 
@@ -41,8 +33,10 @@ export function ShareDialog({
   const { t, i18n } = useTranslation()
   const [people, setPeople] = useState<Person[] | null>(null)
   const [who, setWho] = useState<number[]>(shares.people.map((person) => person.id))
-  const [values, setValues] = useState(shares.with_values)
-  const [notes, setNotes] = useState(shares.with_notes)
+  // Ratings are gone from the devotional journal: never shared.
+  const values = false
+  /** Notes are not part of the app any more: they are never shared. */
+  const notes = false
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -112,14 +106,6 @@ export function ShareDialog({
           <span className="text-muted">{t('share.always')}</span>
         </div>
         {coverFromNotes && <p className="rounded-xl bg-sheet-2 px-3 py-2 text-xs text-ink-2">{t('share.coverFromNotes')}</p>}
-        <div className="flex items-center justify-between gap-4 text-sm">
-          <span>{t('share.values')}</span>
-          <Switch on={values} onChange={setValues} label={t('share.valuesLabel')} />
-        </div>
-        <div className="flex items-center justify-between gap-4 text-sm">
-          <span>{t('share.notes')}</span>
-          <Switch on={notes} onChange={setNotes} label={t('share.notesLabel')} />
-        </div>
       </div>
       {problem && <p className="mt-4 text-sm text-bad">{errorText(problem)}</p>}
       {/* Always in reach, however many people are listed above. */}

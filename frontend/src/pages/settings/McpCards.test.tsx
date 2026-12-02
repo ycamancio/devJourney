@@ -1,7 +1,7 @@
 /**
  * nexdiary's card "KI-Werkzeuge (MCP)" (My account › Connections, place 6): the module's card with nexdiary's sentence on
- * what a program gets to see, "Rechte je Werkzeug" per key with nexdiary's words, the requests that wait with a link to
- * their page; and the operator's settings under the switch "MCP-Zugang" (Server › Connections › Schnittstellen). Every
+ * what a program gets to see, "Rights per tool" per key with nexdiary's words, the requests that wait with a link to
+ * their page; and the operator's settings under the switch "MCP access" (Server › Connections › Schnittstellen). Every
  * request names its tab.
  */
 import { act } from 'react'
@@ -83,13 +83,13 @@ afterEach(() => {
 
 it('says what a program gets to see, offers rights per tool and lists what waits', async () => {
   await show(<ConnectionTools />)
-  expect(box.querySelector('[data-testid="mcp-sees"]')!.textContent).toContain('unverschlüsselt')
-  expect(box.querySelector('[data-testid="mcp-sees"]')!.textContent).toContain('Zeitkapseln')
-  expect(box.textContent).toContain('Rechte je Werkzeug')
-  expect(box.textContent).toContain('Notiz anlegen')
+  expect(box.querySelector('[data-testid="mcp-sees"]')!.textContent).toContain('What an AI program reads goes to that program and its provider unencrypted. devJourney cannot take it back afterwards. No program sees days others shared, the answers of others to the family question or time capsules.')
+  expect(box.querySelector('[data-testid="mcp-sees"]')!.textContent).toContain('time capsules')
+  expect(box.textContent).toContain('Rights per tool')
+  expect(box.textContent).toContain('Add a note')
   const waiting = box.querySelector('[data-testid="pending-requests"]')!
-  expect(waiting.textContent).toContain('Notiz anlegen')
-  expect(waiting.textContent).toContain('Erlauben')
+  expect(waiting.textContent).toContain('Add a note')
+  expect(waiting.textContent).toContain('Allow')
   expect(calls.every((call) => call.tab?.startsWith('tab-'))).toBe(true)
 })
 

@@ -15,7 +15,7 @@ let root: Root
 let box: HTMLDivElement
 
 beforeAll(async () => {
-  await changeLanguage('de')
+  await changeLanguage('en')
 })
 
 beforeEach(() => {
@@ -52,7 +52,7 @@ const people = () => [...box.querySelectorAll('button[aria-pressed]')].map((butt
 it('offers a field to find a person when there are many, and keeps the chosen ones', async () => {
   count = NAMES.length
   await show()
-  const field = box.querySelector<HTMLInputElement>('input[aria-label="Person suchen"]')!
+  const field = box.querySelector<HTMLInputElement>('input[aria-label="Find a person"]')!
   expect(field).not.toBeNull()
   await act(async () => (box.querySelector('button[aria-pressed]') as HTMLElement).click())
   await act(async () => {
@@ -61,13 +61,13 @@ it('offers a field to find a person when there are many, and keeps the chosen on
   })
   expect(people()).toEqual(['Hhanna'])
   await act(async () => (box.querySelector('button[aria-pressed]') as HTMLElement).click())
-  await act(async () => ([...box.querySelectorAll('button')].find((button) => button.textContent === 'Teilen') as HTMLElement).click())
+  await act(async () => ([...box.querySelectorAll('button')].find((button) => button.textContent === 'Share') as HTMLElement).click())
   await eventually(() => expect(sent).toEqual([{ to: [2, 9], with_values: false, with_notes: false }]), 'the share being sent')
 })
 
 it('has no such field for a few people', async () => {
   count = 3
   await show()
-  expect(box.querySelector('input[aria-label="Person suchen"]')).toBeNull()
+  expect(box.querySelector('input[aria-label="Find a person"]')).toBeNull()
   expect(people()).toHaveLength(3)
 })

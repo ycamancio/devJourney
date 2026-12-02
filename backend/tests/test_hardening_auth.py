@@ -606,14 +606,14 @@ def test_the_devices_list_ends_one_or_all_others_and_never_another_accounts(clie
     sign_in(third, anna)
     stranger = fresh("203.0.113.42")
     sign_in(stranger, bert)
-    listed = laptop.get("/api/auth/sessions", headers={"X-Nexdiary-Language": "de"}).json()
-    # "Browser auf System", the words of the shared account module.
-    assert len(listed) == 3 and listed[0]["here"] is True and listed[0]["device"] == "Firefox auf Windows"
+    listed = laptop.get("/api/auth/sessions", headers={"X-Nexdiary-Language": "en"}).json()
+    # "Browser on system", the words of the shared account module.
+    assert len(listed) == 3 and listed[0]["here"] is True and listed[0]["device"] == "Firefox on Windows"
     by_device = {row["device"]: row for row in listed}
-    assert by_device["Safari auf iPhone"]["phone"] is True
-    assert by_device["Safari auf iPhone"]["network"] == "eigenes Netz 192.168.1.0/24"
+    assert by_device["Safari on iPhone"]["phone"] is True
+    assert by_device["Safari on iPhone"]["network"] == "own network 192.168.1.0/24"
     assert "token" not in str(listed) and "hash" not in str(listed)
-    phone_id = by_device["Safari auf iPhone"]["id"]
+    phone_id = by_device["Safari on iPhone"]["id"]
     # Somebody else's session cannot be ended, nor even found.
     bert_id = stranger.get("/api/auth/sessions").json()[0]["id"]
     assert laptop.delete(f"/api/auth/sessions/{bert_id}").status_code == 404

@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 /**
  * "What's new" in the app: after an update the banner stands under the head; "Was ist neu?" shows the texts since the
- * account's version, the newest first, "Verstanden" and the button beside the banner put them away (once, without
+ * account's version, the newest first, "Got it" and the button beside the banner put them away (once, without
  * waiting for the server); more versions than the window shows come with "Frühere Versionen". On "About" the row opens
  * the newest text and the earlier ones, and puts nothing away (W5 to W7, W18, W19). The page asks in its language.
  * Copied once by bauplaene/wasneu/tools/sync.py to `frontend/src/nexwasneu.test.tsx`; then the app's file. Fill in the
@@ -33,13 +33,13 @@ let rawHistory: string | null
 
 const item = (version: string, operator = false): WhatsNewItem => ({
   version,
-  language: 'de',
+  language: 'en',
   lead: `Neu in ${version}.`,
   sections: [
     { title: `Teil ${version}`, where: 'Einstellungen › Über', body: `Text ${version}.`, link: null, operator: false },
     ...(operator ? [{ title: `Betrieb ${version}`, where: 'Server', body: 'Nichts zu tun.', link: null, operator: true }] : []),
   ],
-  smallTitle: 'Außerdem',
+  smallTitle: 'Also',
   small: [`Klein ${version}`],
 })
 const HISTORY = ['1.4.0', '1.3.0', '1.2.0', '1.1.0', '1.0.0', '0.9.0', '0.8.0'].map((version) => item(version))
@@ -58,7 +58,7 @@ const fetcher: Fetcher = async (path, init) => {
 }
 
 function About() {
-  const news = useAboutWhatsNew({ app: APP, logo: '/logo.svg', fetcher, base: BASE, language: 'de' })
+  const news = useAboutWhatsNew({ app: APP, logo: '/logo.svg', fetcher, base: BASE, language: 'en' })
   return (
     <>
       <AboutPage
@@ -81,7 +81,7 @@ async function settle(): Promise<void> {
   await act(async () => await new Promise((resolve) => setTimeout(resolve, 0)))
 }
 
-async function shell(language = 'de'): Promise<void> {
+async function shell(language = 'en'): Promise<void> {
   await act(async () =>
     root.render(
       <NexuiLanguage language={language}>
@@ -93,7 +93,7 @@ async function shell(language = 'de'): Promise<void> {
 }
 
 async function about(): Promise<void> {
-  await act(async () => root.render(<NexuiLanguage language="de"><About /></NexuiLanguage>))
+  await act(async () => root.render(<NexuiLanguage language="en"><About /></NexuiLanguage>))
   await settle()
 }
 
@@ -145,17 +145,17 @@ afterEach(() => {
 describe("what's new after an update", () => {
   it('shows the banner, opens the texts since the version read and puts them away once', async () => {
     await shell()
-    expect(calls[0]).toEqual({ path: `${BASE}?language=de`, method: 'GET' })
-    expect(banner()?.textContent).toContain(`${APP} 1.4.0 ist da.`)
-    await click(button(banner(), 'Was ist neu?'))
+    expect(calls[0]).toEqual({ path: `${BASE}?language=en`, method: 'GET' })
+    expect(banner()?.textContent).toContain(`${APP} 1.4.0 is here.`)
+    await click(button(banner(), "What's new?"))
     const shown = win()!
     expect(shown.getAttribute('role')).toBe('dialog')
-    expect(shown.getAttribute('aria-label') ?? shown.textContent).toContain(`Neu in ${APP} seit deinem letzten Besuch`)
+    expect(shown.getAttribute('aria-label') ?? shown.textContent).toContain(`New in ${APP} since your last visit`)
     expect(Array.from(shown.querySelectorAll<HTMLElement>('section[data-version]')).map((part) => part.dataset.version)).toEqual(['1.4.0', '1.3.0'])
-    expect(shown.querySelector('[data-operator="true"]')?.textContent).toContain('Für Betreiber')
-    expect(button(shown, 'Frühere Versionen')).toBeUndefined()
+    expect(shown.querySelector('[data-operator="true"]')?.textContent).toContain('For operators')
+    expect(button(shown, 'Earlier versions')).toBeUndefined()
     expect(seenCalls()).toHaveLength(0)
-    await click(button(shown, 'Verstanden'))
+    await click(button(shown, 'Got it'))
     expect(win()).toBeNull()
     expect(banner()).toBeNull()
     expect(seenCalls()).toEqual([{ path: `${BASE}/seen`, method: 'POST' }])
@@ -163,7 +163,7 @@ describe("what's new after an update", () => {
 
   it('goes with the button beside it, without opening anything', async () => {
     await shell()
-    await click(button(banner(), 'Ausblenden'))
+    await click(button(banner(), 'Dismiss'))
     expect(banner()).toBeNull()
     expect(win()).toBeNull()
     expect(seenCalls()).toHaveLength(1)
@@ -172,7 +172,7 @@ describe("what's new after an update", () => {
   it('goes at once even when the server does not take the note', async () => {
     await shell()
     failing = true
-    await click(button(banner(), 'Ausblenden'))
+    await click(button(banner(), 'Dismiss'))
     expect(banner()).toBeNull()
   })
 
@@ -188,17 +188,17 @@ describe("what's new after an update", () => {
   it('a single text has the title of its version; more than the window shows come with the earlier versions', async () => {
     answer = { ...answer, unread: [item('1.4.0')] }
     await shell()
-    await click(button(banner(), 'Was ist neu?'))
-    expect(win()?.textContent).toContain(`Neu in ${APP} 1.4.0`)
+    await click(button(banner(), "What's new?"))
+    expect(win()?.textContent).toContain(`New in ${APP} 1.4.0`)
     act(() => root.unmount())
     root = createRoot(box)
     answer = { ...answer, unread: HISTORY.slice(0, 5), more: true }
     await shell()
-    await click(button(banner(), 'Was ist neu?'))
-    await click(button(win(), 'Frühere Versionen'))
-    expect(calls.some((call) => call.path === `${BASE}/history?language=de`)).toBe(true)
+    await click(button(banner(), "What's new?"))
+    await click(button(win(), 'Earlier versions'))
+    expect(calls.some((call) => call.path === `${BASE}/history?language=en`)).toBe(true)
     expect(win()?.querySelectorAll('section[data-version]')).toHaveLength(HISTORY.length)
-    expect(win()?.textContent).toContain(`Was ist neu in ${APP}`)
+    expect(win()?.textContent).toContain(`What's new in ${APP}`)
   })
 
   it('shows nothing and does not fail when the answer has another form', async () => {
@@ -214,7 +214,7 @@ describe("what's new after an update", () => {
     const broken = { ...item('1.3.0'), sections: [{ title: 'Teil', where: 'Über', body: 'Text', link: 'https://example.com' }] }
     raw = JSON.stringify({ ...answer, unread: [item('1.4.0'), broken, { ...item('1.2.0'), small: 'Klein' }, item('1.1.0')] })
     await shell()
-    await click(button(banner(), 'Was ist neu?'))
+    await click(button(banner(), "What's new?"))
     expect(Array.from(win()?.querySelectorAll<HTMLElement>('section[data-version]') ?? []).map((part) => part.dataset.version)).toEqual(['1.4.0', '1.1.0'])
   })
 
@@ -229,10 +229,10 @@ describe("what's new on About", () => {
   it('opens the newest text and the earlier versions, and puts nothing away', async () => {
     await about()
     await click(document.querySelector('[data-testid="about-whats-new"]'))
-    expect(win()?.textContent).toContain(`Neu in ${APP} 1.4.0`)
-    await click(button(win(), 'Frühere Versionen'))
+    expect(win()?.textContent).toContain(`New in ${APP} 1.4.0`)
+    await click(button(win(), 'Earlier versions'))
     expect(win()?.querySelectorAll('section[data-version]')).toHaveLength(HISTORY.length)
-    await click(button(win(), 'Verstanden'))
+    await click(button(win(), 'Got it'))
     expect(win()).toBeNull()
     expect(seenCalls()).toHaveLength(0)
   })
@@ -240,7 +240,7 @@ describe("what's new on About", () => {
   it('names the version of the text after a fix without its own', async () => {
     answer = { ...answer, version: '1.4.1', unread: [] }
     await about()
-    expect(document.querySelector('[data-testid="about-whats-new"]')?.textContent).toBe(`Neu in ${APP} 1.4.0`)
+    expect(document.querySelector('[data-testid="about-whats-new"]')?.textContent).toBe(`New in ${APP} 1.4.0`)
   })
 
   it('has no row and does not fail when the answer has another form', async () => {
@@ -258,7 +258,7 @@ describe("what's new on About", () => {
       rawHistory = body
       await about()
       await click(document.querySelector('[data-testid="about-whats-new"]'))
-      await click(button(win(), 'Frühere Versionen'))
+      await click(button(win(), 'Earlier versions'))
       expect(win()?.textContent, body).toContain('Text 1.4.0.')
     }
   })

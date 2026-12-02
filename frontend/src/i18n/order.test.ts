@@ -21,7 +21,7 @@ afterEach(() => {
 describe('the language choice', () => {
   it('lists the shipped languages by name', async () => {
     serve([])
-    expect((await languageOptions()).map((option) => option.name)).toEqual(['Deutsch', 'English'])
+    expect((await languageOptions()).map((option) => option.name)).toEqual(['English'])
   })
 
   it('puts an added language in its place, not at the end', async () => {
@@ -31,7 +31,7 @@ describe('the language choice', () => {
       { code: 'es', name: 'Español', keys: 1, built_in: false, own: true },
     ])
     const options = await languageOptions()
-    expect(options.map((option) => option.name)).toEqual(['Afrikaans', 'Deutsch', 'English', 'Español', 'Français'])
+    expect(options.map((option) => option.name)).toEqual(['Afrikaans', 'English', 'Español', 'Français'])
     expect(options.filter((option) => option.added).map((option) => option.code)).toEqual(['af', 'es', 'fr'])
   })
 })

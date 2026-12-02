@@ -542,10 +542,19 @@ export type Note = {
   /** The sealed text did not open (damaged in the database); the note can only be deleted. */
   unreadable: boolean
   prompt: string | null
+  /** The kind of devotional entry; empty for an entry of before. */
+  kind?: EntryKind | ''
+  /** The passage read, or the preacher and the sermon. */
+  reference?: string
   photo_id: string | null
   created_at: string
   updated_at: string | null
 }
+
+export type EntryKind = 'bible' | 'prayer' | 'sermon'
+export const ENTRY_KINDS: EntryKind[] = ['bible', 'prayer', 'sermon']
+/** What goes with a new or changed entry besides its text. */
+export type EntryMeta = { kind?: EntryKind | ''; reference?: string }
 
 export type ValueDef = { id: string; name: string; low: string; high: string; hint: string; active: boolean; position: number; unreadable?: boolean }
 
@@ -561,6 +570,9 @@ export type DayPage = {
   /** The part of a photo cover that shows (`lib/textPhoto.ts`); null: the middle. */
   cover_crop?: CoverCropValue | null
   written_by: 'ai' | 'self' | null
+  /** The kind of devotional entry the page is, and its passage or preacher. */
+  kind?: EntryKind | ''
+  reference?: string
   words: number
   /** Counts every change; a save names the one it started from (`base_revision`). */
   revision: number
@@ -648,6 +660,8 @@ export type DayChange = {
   tags?: string[]
   values?: Record<string, number | null>
   written_by?: 'ai' | 'self' | null
+  kind?: EntryKind | ''
+  reference?: string
   cover?: string | null
   /** Only with a photo cover; a new cover without it has none. */
   cover_crop?: CoverCropValue | null
@@ -664,6 +678,8 @@ export type Draft = {
   cover_crop?: CoverCropValue | null
   written_by?: 'ai' | 'self' | null
   ai_length?: AiLength | null
+  kind?: EntryKind | ''
+  reference?: string
   base_revision: number
   updated_at: string
   /** Made by the morning writing and not touched since: it waits for the person and is no page yet. */
@@ -674,12 +690,21 @@ export type DraftIn = Omit<Draft, 'updated_at' | 'auto'>
 export const diaryApi = {
   today: () => api<TodayData>('/api/today'),
   notes: (date: string) => api<Note[]>('/api/notes', { query: { date } }),
-  addNote: (id: string, text: string, date?: string, photoId?: string | null, prompt?: Question | null) =>
+  addNote: (id: string, text: string, date?: string, photoId?: string | null, prompt?: Question | null, meta?: EntryMeta) =>
     api<Note>('/api/notes', {
       method: 'POST',
-      body: { id, text, ...(date ? { date } : {}), ...(photoId ? { photo_id: photoId } : {}), ...(prompt ? { prompt: prompt.text, ...(prompt.id ? { prompt_id: prompt.id } : {}) } : {}) },
+      body: {
+        id,
+        text,
+        ...(date ? { date } : {}),
+        ...(photoId ? { photo_id: photoId } : {}),
+        ...(prompt ? { prompt: prompt.text, ...(prompt.id ? { prompt_id: prompt.id } : {}) } : {}),
+        ...(meta?.kind ? { kind: meta.kind } : {}),
+        ...(meta?.reference ? { reference: meta.reference } : {}),
+      },
     }),
-  changeNote: (id: string, text: string) => api<Note>(`/api/notes/${encodeURIComponent(id)}`, { method: 'PUT', body: { text } }),
+  changeNote: (id: string, text: string, meta?: EntryMeta) =>
+    api<Note>(`/api/notes/${encodeURIComponent(id)}`, { method: 'PUT', body: { text, ...(meta ? { kind: meta.kind ?? '', reference: meta.reference ?? '' } : {}) } }),
   /** To the day before or the day after its own; the photo of the note goes along. */
   moveNote: (id: string, direction: 'previous' | 'next') => api<Note>(`/api/notes/${encodeURIComponent(id)}/move`, { method: 'POST', body: { direction } }),
   /** Which day the notes written after midnight belong to, for the rest of the night and on every device. */
@@ -742,6 +767,31 @@ export type PromptSet = { id: string; name: string; questions: string[]; on: boo
 export type PromptChoice = { on: boolean; sets: PromptSet[]; own: Question[] }
 
 /** Every change is a single one, made on what stands: two tabs never overwrite each other's choice. */
+// ---- Hermes: reading a photographed devotional ---------------------------------------------------------------------
+
+export type HermesState = { key_set: boolean; model: string; to: string }
+/** What Hermes read: the kind, the passage or preacher, the date written on the page (YYYY-MM-DD, or empty), the text. */
+export type HermesReading = { kind: EntryKind | ''; reference: string; date?: string; text: string; cost?: number | null; seconds?: number }
+
+/** How many photo readings, with how many tokens, and what they cost in USD (what OpenRouter named). */
+export type ReadingTotals = { calls: number; cost: number; tokens: number }
+/** One call to OpenRouter: when, with which model, read or not, its tokens, its cost (null: none named), its time. */
+export type ReadingCall = { at: string; model: string; ok: boolean; prompt_tokens: number; completion_tokens: number; cost: number | null; seconds: number }
+export type ReadingUsage = { all: ReadingTotals; month: ReadingTotals; recent: ReadingCall[] }
+
+export const hermesApi = {
+  state: () => api<HermesState>('/api/me/hermes'),
+  /** `key`: a new OpenRouter key (empty forgets it, left out keeps it). The model is the server's. */
+  save: (change: { key?: string }) => api<HermesState>('/api/me/hermes', { method: 'PUT', body: change }),
+  forget: () => api<void>('/api/me/hermes', { method: 'DELETE' }),
+  /** Reads one of the own photos: the kind of entry, its reference and its text, as a suggestion. */
+  read: (photoId: string) => api<HermesReading>('/api/hermes/read', { method: 'POST', body: { photo_id: photoId } }),
+  /** A photo straight from the device, read and not kept. */
+  readUpload: (file: Blob) => api<HermesReading>('/api/hermes/read-upload', { method: 'POST', raw: file }),
+  /** The own photo readings: all, this month, the newest one by one. */
+  usage: () => api<ReadingUsage>('/api/hermes/usage'),
+}
+
 export const promptsApi = {
   choice: () => api<PromptChoice>('/api/prompts'),
   switch: (on: boolean) => api<PromptChoice>('/api/prompts', { method: 'PUT', body: { on } }),
@@ -758,7 +808,9 @@ export type Template = { id: string; name: string; sections: TemplateSection[] }
 /** A template as it is sent: a new one has no id yet. */
 export type TemplateIn = { id?: string; name: string; sections: TemplateSection[] }
 /** All templates of the person, the default one, and the revision they were read at (-1: nothing saved yet). */
-export type TemplateSet = { templates: Template[]; default: string | null; revision: number }
+/** How a person writes a page: under a template (framed into an empty page) or freely (no template offered). */
+export type WritingMode = 'template' | 'free'
+export type TemplateSet = { templates: Template[]; default: string | null; revision: number; mode: WritingMode }
 /** What `formulate` takes as `template` when the person wants none. */
 export const NO_TEMPLATE = 'none'
 
@@ -766,8 +818,8 @@ export const NO_TEMPLATE = 'none'
  * (`templates_changed`) and read again. */
 export const templatesApi = {
   get: () => api<TemplateSet>('/api/templates').then(shapedTemplates),
-  save: (templates: TemplateIn[], defaultId: string | null, revision: number) =>
-    api<TemplateSet>('/api/templates', { method: 'PUT', body: { templates, default: defaultId, revision } }).then(shapedTemplates),
+  save: (templates: TemplateIn[], defaultId: string | null, revision: number, mode?: WritingMode) =>
+    api<TemplateSet>('/api/templates', { method: 'PUT', body: { templates, default: defaultId, revision, ...(mode ? { mode } : {}) } }).then(shapedTemplates),
 }
 
 /** The answer as a list of templates, whatever came: an answer that is not one reads as no templates. */
@@ -776,6 +828,7 @@ function shapedTemplates(found: TemplateSet | null | undefined): TemplateSet {
     templates: Array.isArray(found?.templates) ? found.templates : [],
     default: typeof found?.default === 'string' ? found.default : null,
     revision: typeof found?.revision === 'number' ? found.revision : -1,
+    mode: found?.mode === 'free' ? 'free' : 'template',
   }
 }
 
@@ -949,6 +1002,8 @@ export type JournalDay = {
   cover: string
   cover_crop?: CoverCropValue | null
   written_by: 'ai' | 'self' | null
+  kind?: EntryKind | ''
+  reference?: string
   /** The first value asked, as rated that day. */
   first_value: { name: string; value: number } | null
   shared_with: Recipient[]
@@ -958,11 +1013,13 @@ export type JournalDay = {
 }
 
 export type JournalPage = { days: JournalDay[]; more: boolean }
+/** An entry of "Latest entries": a journal day with the moment it was created (ISO, UTC). */
+export type LatestDay = JournalDay & { created_at: string }
 /** A volume of the shelf: a year with its pages, out of how many days, and the pages of each month. */
 export type JournalVolume = { year: number; pages: number; days: number; months: number[] }
 export type JournalOverview = { count: number; since: string | null; tags: { tag: string; count: number }[]; volumes?: JournalVolume[]; year?: number; days_left?: number }
 
-export type SearchHit = { date: string; kind: 'title' | 'text' | 'tag' | 'note' | 'attachment'; snippet: string; note_id?: string }
+export type SearchHit = { date: string; kind: 'date' | 'reference' | 'title' | 'text' | 'tag' | 'note' | 'attachment'; snippet: string; note_id?: string }
 export type SearchResult = { results: SearchHit[]; more: boolean; days: Record<string, JournalDay> }
 
 export type DayShares = { date: string; people: Recipient[]; with_values: boolean; with_notes: boolean }
@@ -996,6 +1053,8 @@ export const journalApi = {
   page: (before?: string, tag?: string, limit = 24, year?: number) =>
     api<JournalPage>('/api/journal', { method: 'POST', body: { limit, ...(before ? { before } : {}), ...(tag ? { tag } : {}), ...(year ? { year } : {}) } }),
   overview: () => api<JournalOverview>('/api/journal/overview'),
+  /** The own entries the most recently created first, for "Latest entries" on the home page. */
+  latest: (limit = 7) => api<{ days: LatestDay[] }>(`/api/journal/latest?limit=${limit}`),
   /** In the body, never in the address: an address ends up in logs and the history. */
   search: (q: string) => api<SearchResult>('/api/search', { method: 'POST', body: { q } }),
 }

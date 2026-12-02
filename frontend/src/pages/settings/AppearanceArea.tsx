@@ -7,7 +7,7 @@ import { authApi } from '../../api/client'
 import { applyMode } from '../../lib/theme'
 import { useAuth } from '../../state/auth'
 import { AppearanceCard } from '../../vendor/nexkonten/AccountCards'
-import { JournalCard, LayoutCard, LooksCard, PhoneCard } from './PersonalCards'
+import { JournalCard, LayoutCard, LooksCard } from './PersonalCards'
 
 export function AppearanceArea() {
   const { me, setMe } = useAuth()
@@ -23,7 +23,6 @@ export function AppearanceArea() {
         }}
       />
       <LooksCard />
-      <PhoneCard />
       <LayoutCard />
       <JournalCard />
     </>

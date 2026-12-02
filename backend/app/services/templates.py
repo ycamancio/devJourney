@@ -38,7 +38,15 @@ NONE = "none"
 #: The revision a person has before the first save: no row yet.
 NO_ROW = -1
 
+#: How a person writes a page: under a template (the template of the kind of entry, or the default one, framed into an
+#: empty page) or freely (an empty page stays empty, no template is offered or framed). Kept with the templates.
+MODES = ("template", "free")
+DEFAULT_MODE = "template"
+
 _ID = re.compile(r"^[0-9a-f]{12}$")
+#: Whether a person without templates of their own gets the three devotional ones. The tests of the template machinery
+#: switch it off; the app keeps it on.
+SEED_TEMPLATES = True
 _LEADING_HASHES = re.compile(r"^[#\s]+")
 _TRAILING_HASHES = re.compile(r"(?:^|\s)#+\s*$")
 
@@ -52,7 +60,7 @@ def _aad(account_id: int) -> bytes:
 
 
 def empty() -> dict[str, Any]:
-    return {"templates": [], "default": None}
+    return {"templates": [], "default": None, "mode": DEFAULT_MODE}
 
 
 # --- What is stored --------------------------------------------------------------------------------------------------
@@ -81,6 +89,8 @@ def _clean_stored(stored: Any) -> dict[str, Any]:
         out["templates"].append({"id": entry["id"], "name": entry["name"], "sections": sections})
     if isinstance(stored.get("default"), str) and stored["default"] in seen:
         out["default"] = stored["default"]
+    if stored.get("mode") in MODES:
+        out["mode"] = stored["mode"]
     return out
 
 
@@ -97,12 +107,45 @@ def _open(account_id: int, dek: bytes, sealed: bytes) -> dict[str, Any]:
         return empty()
 
 
+#: The ids of the three devotional templates every person starts with, by the kind of entry they are for. The writing
+#: page picks the one of the kind chosen.
+KIND_TEMPLATES = {"bible": "b1b1e0000001", "prayer": "9a7e00000002", "sermon": "5e7300000003"}
+
+
+def starting() -> dict[str, Any]:
+    """The templates a person has before saving any: one for each kind of devotional entry."""
+    return {
+        "templates": [
+            {"id": KIND_TEMPLATES["bible"], "name": "Bible reading", "sections": [
+                {"heading": "Scripture", "question": "Which verses stood out? Write them down."},
+                {"heading": "Observation", "question": "What does the passage say? What do you notice?"},
+                {"heading": "Application", "question": "What is God saying to you through it? What will you do?"},
+                {"heading": "Prayer", "question": "Your prayer in response."},
+            ]},
+            {"id": KIND_TEMPLATES["prayer"], "name": "Prayer", "sections": [
+                {"heading": "Adoration", "question": "Who God is: what do you praise him for?"},
+                {"heading": "Confession", "question": "What do you bring before God?"},
+                {"heading": "Thanksgiving", "question": "What are you thankful for?"},
+                {"heading": "Requests", "question": "What and whom are you praying for?"},
+            ]},
+            {"id": KIND_TEMPLATES["sermon"], "name": "Sermon", "sections": [
+                {"heading": "Message", "question": "The main text and theme of the sermon."},
+                {"heading": "Key points", "question": "The main points the preacher made."},
+                {"heading": "What spoke to me", "question": "What touched or challenged you?"},
+                {"heading": "Application", "question": "What will you do with it this week?"},
+            ]},
+        ],
+        "default": None,
+        "mode": DEFAULT_MODE,
+    }
+
+
 def read(db: Session, account_id: int, dek: bytes) -> dict[str, Any]:
-    """The templates, the default and the revision they stand at (``NO_ROW`` before the first save). A value that does
-    not open reads as no templates."""
+    """The templates, the default and the revision they stand at (``NO_ROW`` before the first save: then the three
+    devotional templates). A value that does not open reads as no templates."""
     row = _row(db, account_id)
     if row is None:
-        return {**empty(), "revision": NO_ROW}
+        return {**(starting() if SEED_TEMPLATES else empty()), "revision": NO_ROW}
     return {**_open(account_id, dek, row.content_enc), "revision": row.revision}
 
 
@@ -216,18 +259,27 @@ def _template(raw: Any, known: set[str], taken: set[str]) -> dict[str, Any]:
 
 
 def save(db: Session, account_id: int, dek: bytes, raw: list[Any], default: str | None,
-         revision: int) -> dict[str, Any]:
+         revision: int, mode: str | None = None) -> dict[str, Any]:
     """Replaces the templates and the default, onto exactly the revision they were read at: ``409 templates_changed``
-    when another save came in between (nothing is written then)."""
+    when another save came in between (nothing is written then). ``mode`` left out keeps the stored one."""
     if len(raw) > MAX_TEMPLATES:
         raise error("too_many_templates", "There are as many templates as there may be.", 422, max=MAX_TEMPLATES)
+    if mode is not None and mode not in MODES:
+        raise error("invalid_input", "The input is not valid.", 422, fields=["mode"])
     row = _row(db, account_id)
-    known = {entry["id"] for entry in _open(account_id, dek, row.content_enc)["templates"]} if row else set()
+    # Before the first save the person has the starting templates (``read``): their ids are the person's to keep.
+    if row is not None:
+        before: dict[str, Any] | None = _open(account_id, dek, row.content_enc)
+    else:
+        before = starting() if SEED_TEMPLATES else None
+    known = {entry["id"] for entry in before["templates"]} if before else set()
+    if mode is None:
+        mode = before["mode"] if before else DEFAULT_MODE
     taken: set[str] = set()
     templates = [_template(entry, known, taken) for entry in raw]
     if default is not None and default not in taken:
         raise error("template_unknown", "There is no such template.", 422)
-    content = {"templates": templates, "default": default}
+    content = {"templates": templates, "default": default, "mode": mode}
     sealed = vault.seal_json(dek, content, _aad(account_id))
     if revision == NO_ROW:
         written = db.execute(
@@ -259,6 +311,9 @@ def resolve(db: Session, account_id: int, dek: bytes, asked: str | None) -> dict
     template, an id is that template of this person (``422 template_unknown`` for any other, a stranger's too)."""
     stored = read(db, account_id, dek)
     if asked == NONE:
+        return None
+    if asked is None and stored.get("mode") == "free":
+        # Writing freely: no template unless one is asked for by its id.
         return None
     wanted = stored["default"] if asked is None else asked
     if wanted is None:
@@ -337,5 +392,5 @@ def has_words(shaped: str, headings: list[str]) -> bool:
     return any(line.strip() and not is_heading_of(line, headings) for line in shaped.split("\n"))
 
 
-__all__ = ["MAX_SECTIONS", "MAX_TEMPLATES", "NONE", "default_of", "has_words", "heading_of", "is_heading_of", "read",
-           "resolve", "save", "shape"]
+__all__ = ["MAX_SECTIONS", "MAX_TEMPLATES", "MODES", "NONE", "default_of", "has_words", "heading_of", "is_heading_of",
+           "read", "resolve", "save", "shape"]

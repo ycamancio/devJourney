@@ -15,6 +15,8 @@ BEFORE = json.loads((Path(__file__).parent / "openapi" / "konten-names.json").re
 #: Summaries that say what the route does now, which is not what it did (deleting keeps the account 30 days).
 CHANGED_WITH_THE_ROUTE = {
     "DELETE /api/accounts/{account_id}": "Delete an account (30 days to bring it back)",
+    # The app was renamed from nexdiary to devJourney.
+    "GET /api/about": "About devJourney",
 }
 
 

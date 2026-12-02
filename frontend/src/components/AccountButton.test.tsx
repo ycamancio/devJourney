@@ -1,6 +1,6 @@
 /**
  * A button of the account pages takes kind, symbol and size from the module's table (`BUTTONS`): the small ones of
- * konten 1.1.0 ("Verwalten" in the list of accounts, a passkey's "Entfernen", resending a link …) are small here too.
+ * konten 1.1.0 ("Manage" in the list of accounts, a passkey's "Remove", resending a link …) are small here too.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

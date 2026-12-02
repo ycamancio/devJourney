@@ -60,7 +60,7 @@ self.addEventListener('push', (event) => {
   } catch {
     data = {}
   }
-  const title = typeof data.title === 'string' && data.title ? data.title.slice(0, 80) : 'nexdiary'
+  const title = typeof data.title === 'string' && data.title ? data.title.slice(0, 80) : 'devJourney'
   const body = typeof data.body === 'string' ? data.body.slice(0, 600) : ''
   const phone = ownPath(data.url, '/')
   const desk = ownPath(data.desk, phone)

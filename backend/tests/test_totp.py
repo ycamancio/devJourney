@@ -73,7 +73,7 @@ def enrol(client: TestClient) -> tuple[str, list[str]]:
     begun = client.post("/api/auth/totp/begin")
     assert begun.status_code == 200, begun.text
     secret = begun.json()["secret"]
-    assert begun.json()["uri"].startswith("otpauth://totp/nexdiary:")
+    assert begun.json()["uri"].startswith("otpauth://totp/devJourney:")
     # Shown as a data: image, and a browser draws an SVG there only with its namespace.
     assert begun.json()["qr_svg"].startswith('<svg xmlns="http://www.w3.org/2000/svg"')
     confirmed = client.post("/api/auth/totp/confirm", json={"code": current_code(secret), "password": PASSWORD})

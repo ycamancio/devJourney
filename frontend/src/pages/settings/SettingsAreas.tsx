@@ -34,6 +34,7 @@ export function AreaContent({ area }: { area: AreaSlug }) {
     case 'security':
     case 'writing':
     case 'ai':
+    case 'hermes':
       return <AccountArea part={area} />
     case 'appearance':
       return <AppearanceArea />

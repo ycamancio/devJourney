@@ -22,7 +22,7 @@ import { field } from '../test/fields'
 import { idle } from '../test/wait'
 
 const me: Me = {
-  id: 1, name: 'jule', display_name: 'Jule', role: 'operator', sign_in: 'password', email: 'jule@example.com', language: 'de',
+  id: 1, name: 'jule', display_name: 'Jule', role: 'operator', sign_in: 'password', email: 'jule@example.com', language: 'en',
   two_factor: true, totp: true, passkeys: 0, two_factor_recovery_left: 8, avatar: null, version: '0.1.0', whats_new_seen: '0.1.0',
   session_stage: 'full', second_factor_required: true,
   profile: {
@@ -120,18 +120,18 @@ afterEach(() => {
 
 describe('"Passwort vergessen?" on the sign-in page', () => {
   /** Without mail the link only says who can help (the operator's link under Accounts). */
-  const NO_MAIL = 'Der Betreiber kann dir unter Konten einen Link erstellen, mit dem du ein neues Passwort setzt.'
+  const NO_MAIL = 'The operator can make you a link under Accounts to set a new password.'
 
   it('leads to the page of the link where mail works, else says who can help', async () => {
     await show(<LoginPage />)
     expect(box.textContent).not.toContain(NO_MAIL)
-    await click(button('Passwort vergessen?', box))
+    await click(button('Forgot your password?', box))
     expect(box.textContent).toContain(NO_MAIL)
     act(() => root.unmount())
     box.remove()
     answers['GET /api/auth/methods'] = { password: true, providers: [], passkeys: false, forgot: true }
     await show(<LoginPage />)
-    await click(button('Passwort vergessen?', box))
+    await click(button('Forgot your password?', box))
     expect(box.textContent).not.toContain(NO_MAIL)
   })
 
@@ -139,11 +139,11 @@ describe('"Passwort vergessen?" on the sign-in page', () => {
     answers['GET /api/auth/methods'] = { password: true, providers: [], passkeys: false, forgot: true }
     answers['POST /api/auth/forgot'] = { ok: true }
     await show(<ForgotPage />, '/forgot')
-    expect(box.querySelector('h1')!.textContent).toBe('Passwort vergessen')
-    await type(field('Benutzername oder E-Mail', box), '  ghost ')
+    expect(box.querySelector('h1')!.textContent).toBe('Forgot your password')
+    await type(field('Username or email', box), '  ghost ')
     await submit(box.querySelector('form'))
     expect(calls.find((call) => call.url === '/api/auth/forgot')!.body).toEqual({ name: 'ghost' })
-    expect(box.textContent).toContain('Wenn es dazu ein Konto mit Adresse gibt, ist ein Link unterwegs.')
+    expect(box.textContent).toContain('If there is an account with an address for this, a link is on its way.')
     expect(box.textContent).not.toContain('nicht gefunden')
   })
 
@@ -158,7 +158,7 @@ describe('"Passwort vergessen?" on the sign-in page', () => {
     answers['GET /api/auth/methods'] = { password: true, providers: [], passkeys: false, forgot: true }
     answers['POST /api/auth/forgot'] = { refused: 'reset_off' }
     await show(<ForgotPage />, '/forgot')
-    await type(field('Benutzername oder E-Mail', box), 'anna')
+    await type(field('Username or email', box), 'anna')
     await submit(box.querySelector('form'))
     expect(box.textContent).toContain(NO_MAIL)
   })
@@ -171,37 +171,37 @@ describe('the page of the link', () => {
     answers[`GET /api/reset/${'a'.repeat(30)}`] = { name: 'anna', display_name: 'Anna', min_password: 12 }
     answers[`POST /api/reset/${'a'.repeat(30)}`] = 204
     await show(<ResetPage />, at, '/reset/:token')
-    expect(box.querySelector('h1')!.textContent).toBe('Neues Passwort setzen')
-    expect(box.textContent).toContain('Wähle ein neues Passwort für Anna.')
-    await type(field('Neues Passwort', box), 'a long enough password')
-    await type(field('Passwort wiederholen', box), 'another long password')
+    expect(box.querySelector('h1')!.textContent).toBe('Set a new password')
+    expect(box.textContent).toContain('Choose a new password for Anna.')
+    await type(field('New password', box), 'a long enough password')
+    await type(field('Repeat password', box), 'another long password')
     await submit(box.querySelector('form'))
     expect(calls.some((call) => call.method === 'POST')).toBe(false)
-    expect(box.textContent).toContain('Die beiden Passwörter sind nicht gleich.')
-    await type(field('Passwort wiederholen', box), 'a long enough password')
+    expect(box.textContent).toContain('The two passwords are not the same.')
+    await type(field('Repeat password', box), 'a long enough password')
     await submit(box.querySelector('form'))
     expect(calls.find((call) => call.method === 'POST')!.body).toEqual({ password: 'a long enough password', password_confirm: 'a long enough password' })
-    expect(box.querySelector('h1')!.textContent).toBe('Passwort gespeichert')
+    expect(box.querySelector('h1')!.textContent).toBe('Password saved')
   })
 
   it('says so when the link does not hold, at once and after trying, and when it ran out', async () => {
     answers[`GET /api/reset/${'a'.repeat(30)}`] = { refused: 'reset_invalid' }
     await show(<ResetPage />, at, '/reset/:token')
-    expect(box.querySelector('h1')!.textContent).toBe('Link nicht gültig')
+    expect(box.querySelector('h1')!.textContent).toBe('Link not valid')
     act(() => root.unmount())
     box.remove()
     answers[`GET /api/reset/${'a'.repeat(30)}`] = { refused: 'reset_expired' }
     await show(<ResetPage />, at, '/reset/:token')
-    expect(box.querySelector('h1')!.textContent).toBe('Link abgelaufen')
+    expect(box.querySelector('h1')!.textContent).toBe('Link expired')
     act(() => root.unmount())
     box.remove()
     answers[`GET /api/reset/${'a'.repeat(30)}`] = { name: 'anna', display_name: '', min_password: 12 }
     answers[`POST /api/reset/${'a'.repeat(30)}`] = { refused: 'reset_invalid' }
     await show(<ResetPage />, at, '/reset/:token')
-    await type(field('Neues Passwort', box), 'a long enough password')
-    await type(field('Passwort wiederholen', box), 'a long enough password')
+    await type(field('New password', box), 'a long enough password')
+    await type(field('Repeat password', box), 'a long enough password')
     await submit(box.querySelector('form'))
-    expect(box.querySelector('h1')!.textContent).toBe('Link nicht gültig')
+    expect(box.querySelector('h1')!.textContent).toBe('Link not valid')
   })
 })
 
@@ -220,10 +220,10 @@ describe("the operator sends a link instead of setting a password", () => {
     const manage = [...box.querySelectorAll<HTMLButtonElement>('[data-testid="account-manage"]')]
     await click(manage[1])
     // Also for a blocked account: the block stays.
-    await click(button('Link für ein neues Passwort'))
+    await click(button('Link for a new password'))
     const dialog = document.querySelector('[data-testid="reset-link-dialog"]')!
-    expect(dialog.textContent).toContain('Mit dem Link setzt Anna selbst ein neues Passwort. Du erfährst es nie.')
-    expect((field('Gültig', dialog as HTMLElement) as unknown as HTMLSelectElement).value).toBe('1')
+    expect(dialog.textContent).toContain('With the link, Anna sets a new password themselves. You never learn it.')
+    expect((field('Valid for', dialog as HTMLElement) as unknown as HTMLSelectElement).value).toBe('1')
     await type(dialog.querySelector<HTMLInputElement>('input[type="password"]'), 'the own password')
     await submit(dialog.querySelector('form'))
   }
@@ -232,7 +232,7 @@ describe("the operator sends a link instead of setting a password", () => {
     answers['POST /api/accounts/2/reset-link'] = { sent: true, email: 'anna@example.com', expires_at: '2026-10-08T10:00:00Z', days: 1 }
     await ask(true)
     expect(calls.find((call) => call.url === '/api/accounts/2/reset-link')!.body).toEqual({ days: 1, send: true, current_password: 'the own password' })
-    expect(document.body.textContent).toContain('Der Link ist an anna@example.com unterwegs.')
+    expect(document.body.textContent).toContain('The link is on its way to anna@example.com.')
     expect(calls.some((call) => call.url.endsWith('/password'))).toBe(false)
   })
 
@@ -240,7 +240,7 @@ describe("the operator sends a link instead of setting a password", () => {
     answers['POST /api/accounts/2/reset-link'] = { sent: false, link: 'https://diary.example.com/reset/abc', expires_at: '2026-10-08T10:00:00Z', days: 1 }
     await ask(false)
     expect(calls.find((call) => call.url === '/api/accounts/2/reset-link')!.body).toEqual({ days: 1, send: false, current_password: 'the own password' })
-    expect(document.body.textContent).toContain('Gib diesen Link weiter. Er gilt nur einmal.')
+    expect(document.body.textContent).toContain('Pass this link on. It works only once.')
     expect(document.querySelector<HTMLInputElement>('[data-testid="reset-link"] input[readonly]')!.value).toBe('https://diary.example.com/reset/abc')
     expect(document.body.textContent).not.toContain('Das neue Passwort für')
   })
@@ -255,12 +255,12 @@ describe('what the server offers', () => {
     answers['GET /api/oidc/me'] = []
     answers['GET /api/auth/methods'] = { password: true, providers: [], passkeys: false }
     await show(<SecurityCard me={me} />, '/settings/security')
-    expect(button('Passkey hinzufügen', box)).toBeUndefined()
+    expect(button('Add a passkey', box)).toBeUndefined()
     act(() => root.unmount())
     box.remove()
     answers['GET /api/auth/methods'] = { password: true, providers: [], passkeys: true }
     await show(<SecurityCard me={me} />, '/settings/security')
-    expect(button('Passkey hinzufügen', box)!.disabled).toBe(false)
+    expect(button('Add a passkey', box)!.disabled).toBe(false)
   })
 
   it('says why the brake and the proxy are red when public networks are trusted', async () => {
@@ -274,15 +274,15 @@ describe('what the server offers', () => {
     await show(<ReadinessCard t={(key, values) => i18n.t(key, values)} readiness={readiness as never} />, '/settings/sign-in')
     expect([...box.querySelectorAll('[data-state]')].map((item) => item.getAttribute('data-state'))).toEqual(['bad', 'bad'])
     for (const toggle of box.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')) await act(async () => toggle.click())
-    expect(box.textContent).toContain('enthält öffentliche Netze (0.0.0.0/0)')
-    expect(box.textContent).toContain('nicht auf das ganze Internet')
+    expect(box.textContent).toContain('holds public networks (0.0.0.0/0)')
+    expect(box.textContent).toContain('not to the whole internet')
   })
 
   it('says when the protection against guessing fails its own test', async () => {
     const readiness = { state: 'bad', open: 1, points: [{ key: 'brake', state: 'bad', title: 'account.ready.brake.title', text: 'account.ready.brake.broken', values: { app: 'nexdiary' } }] }
     await show(<ReadinessCard t={(key, values) => i18n.t(key, values)} readiness={readiness as never} />, '/settings/sign-in')
     for (const toggle of box.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')) await act(async () => toggle.click())
-    expect(box.textContent).toContain('besteht seinen eigenen Test nicht')
+    expect(box.textContent).toContain('The protection against guessing fails its own test. Restart nexdiary; if that does not help, please report it.')
   })
 })
 
@@ -292,8 +292,8 @@ describe("the operator's pages say what they hold", () => {
     answers['GET /api/server/storage'] = { app: 'nexdiary', used: 0, parts: [], complete: true, total: 1, disk_used: 0, free: 1, nearly_full: false, where: {}, network: [] }
     answers['GET /api/server/storage/backups'] = { schedule: { every: 'daily', time: '03:00', keep: 7 }, zone: 'UTC', last: null, count: 0, kept: 0, failure: null, running: false, restore_failure: null, restored: null, restore: 'restart', download_password: false, backups: [] }
     await show(<StorageArea />, '/einstellungen')
-    expect(box.textContent).toContain('Sie enthält auch die Server-Geheimnisse; bewahre sie wie ein Passwort auf.')
-    expect(box.textContent).toContain('Der Hauptschlüssel ist nie dabei')
+    expect(box.textContent).toContain(`One file with everything: accounts, settings and all you write, sealed. It holds the server's secrets too; keep it like a password. The master key is never in it: without that, a backup cannot be read, not even by you.`)
+    expect(box.textContent).toContain(`One file with everything: accounts, settings and all you write, sealed. It holds the server's secrets too; keep it like a password. The master key is never in it: without that, a backup cannot be read, not even by you.`)
     act(() => root.unmount())
     box.remove()
     await changeLanguage('en', false)

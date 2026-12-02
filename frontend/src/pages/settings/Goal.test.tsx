@@ -13,7 +13,7 @@ import { GoalCard } from './PersonalCards'
 
 const setMe = vi.fn()
 const me = {
-  id: 1, name: 'jule', display_name: 'Jule', role: 'member', language: 'de',
+  id: 1, name: 'jule', display_name: 'Jule', role: 'member', language: 'en',
   profile: { palette: 'salbei', mode: 'light', layout: 'page', quick_start: true, journal: 'blog', timezone: 'UTC', timezone_source: 'browser', ai: true, goal: 7 },
 } as unknown as Me
 let current = me
@@ -101,10 +101,10 @@ describe('the writing goal', () => {
     await show()
     expect(slider().value).toBe('7')
     expect([slider().min, slider().max, slider().step]).toEqual(['1', '7', '1'])
-    expect(said()).toBe('7 Mal pro Woche, also jeden Tag')
-    expect(box.textContent).toContain('Deine Serie zählt Tage in Folge.')
-    expect(box.textContent).toContain('Ein langer Eintrag ab 300 Wörtern bringt zusätzlich ein Schild, höchstens eines pro Woche.')
-    expect(box.textContent).toContain('Deine Serie wird mit dem neuen Ziel neu gezählt.')
+    expect(said()).toBe('7 times a week, so every day')
+    expect(box.textContent).toContain('Your streak counts days in a row. A shield saves a missed day; you earn one for every 10 days in a row.')
+    expect(box.textContent).toContain('A long entry of 300 words or more earns a shield as well, at most one a week.')
+    expect(box.textContent).toContain('Your streak is counted again with the new goal.')
     expect(saves()).toEqual([])
   })
 
@@ -112,10 +112,10 @@ describe('the writing goal', () => {
     await show()
     await drag(3)
     expect(saves()).toEqual([{ goal: 3 }])
-    expect(said()).toBe('3 Mal pro Woche')
-    expect(box.textContent).toContain('Deine Serie zählt Wochen in Folge')
-    expect(box.textContent).toContain('An welchen Tagen du schreibst, ist egal.')
-    expect(box.textContent).toContain('für je 4 erreichte Wochen in Folge')
+    expect(said()).toBe('3 times a week')
+    expect(box.textContent).toContain('Your streak counts weeks in a row')
+    expect(box.textContent).toContain('whichever days you write on.')
+    expect(box.textContent).toContain('for every 4 weeks in a row that reached the goal')
     // Letting go again without a change saves nothing more.
     await act(async () => slider().dispatchEvent(new Event('pointerup', { bubbles: true })))
     expect(saves()).toHaveLength(1)
@@ -126,7 +126,7 @@ describe('the writing goal', () => {
     await drag(5, 'none')
     await drag(4, 'none')
     expect(saves()).toEqual([])
-    expect(said()).toBe('4 Mal pro Woche')
+    expect(said()).toBe('4 times a week')
     await act(async () => slider().dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft', bubbles: true })))
     await idle()
     expect(saves()).toEqual([{ goal: 4 }])

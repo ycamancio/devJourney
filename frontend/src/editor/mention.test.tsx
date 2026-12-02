@@ -30,7 +30,7 @@ function mount(): void {
 }
 
 beforeAll(async () => {
-  await changeLanguage('de')
+  await changeLanguage('en')
   const empty = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) }) as DOMRect
   Range.prototype.getClientRects ??= (() => []) as unknown as Range['getClientRects']
   Range.prototype.getBoundingClientRect ??= empty
@@ -85,7 +85,7 @@ describe('a mention in the editor', () => {
   async function show(value: string, handle = createRef<DiaryEditorHandle>()): Promise<HTMLElement> {
     mount()
     await act(async () => {
-      root.render(<DiaryEditor ref={handle} value={value} onChange={() => undefined} placeholder="…" label="Text des Tages" />)
+      root.render(<DiaryEditor ref={handle} value={value} onChange={() => undefined} placeholder="…" label="Text of the day" />)
     })
     return await until(() => box.querySelector<HTMLElement>('[contenteditable]'), 'the editor starting')
   }

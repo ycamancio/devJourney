@@ -12,14 +12,14 @@
  * Server › Connections (`server-connections`, plan E67, ui 1.2.1) holds "Andere nex-Apps" and "Schnittstellen", which
  * stood under General before: `/settings/general#nex-apps` and `#interfaces` lead there with their anchor.
  */
-import { Image, PenLine } from 'lucide-react'
+import { Image, PenLine, ScanText } from 'lucide-react'
 
 import type { IconLike } from '../../vendor/nexui'
 import type { Me } from '../../api/client'
 
 type Role = Me['role']
 
-export type AccountSlug = 'profile' | 'security' | 'appearance' | 'writing' | 'ai' | 'notifications' | 'connections'
+export type AccountSlug = 'profile' | 'security' | 'appearance' | 'writing' | 'ai' | 'hermes' | 'notifications' | 'connections'
 export type ServerSlug = 'general' | 'server-connections' | 'sign-in' | 'mail' | 'storage' | 'ai-provider' | 'immich' | 'accounts' | 'log'
 export type AreaSlug = AccountSlug | ServerSlug | 'about'
 export type AreaGroup = 'account' | 'server'
@@ -35,6 +35,7 @@ export const AREAS: Area[] = [
   { slug: 'appearance', group: 'account', icon: 'Palette' },
   { slug: 'writing', group: 'account', icon: PenLine, own: true, key: 'writing' },
   { slug: 'ai', group: 'account', icon: 'Sparkles', own: true, key: 'ai' },
+  { slug: 'hermes', group: 'account', icon: ScanText, own: true, key: 'hermes' },
   { slug: 'notifications', group: 'account', icon: 'Bell' },
   { slug: 'connections', group: 'account', icon: 'Plug' },
   { slug: 'general', group: 'server', icon: 'SlidersHorizontal' },

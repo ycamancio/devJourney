@@ -1,14 +1,15 @@
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react'
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 
 import { AppShell } from './components/AppShell'
 import { SessionDialog } from './components/SessionDialog'
+import { BackgroundsPage } from './pages/BackgroundsPage'
 import { CapsulesPage } from './pages/CapsulesPage'
+import { ReadingsPage } from './pages/ReadingsPage'
 import { EmailPage, ForgotPage, InvitePage, LoginPage, ResetPage, SetupPage } from './pages/AuthPages'
 import { EntryPage } from './pages/EntryPage'
 import { JournalPage } from './pages/JournalPage'
 import { LibraryPage } from './pages/LibraryPage'
-import { QuickPage } from './pages/QuickPage'
 import { ReviewPage } from './pages/ReviewPage'
 import { FormerAboutAddress, FormerAccountAddress, FormerSettingsAddress, SettingsPage } from './pages/SettingsPage'
 import { ConsentRoute, RequestRoute } from './pages/settings/McpCards'
@@ -16,11 +17,17 @@ import { ConnectRoute, ReturnRoute } from './pages/settings/VerbindenParts'
 import { SharedEntryPage, SharedPage } from './pages/SharedPage'
 import { StatsPage } from './pages/StatsPage'
 import { TodayPage } from './pages/TodayPage'
-import { waitingShare } from './lib/sharedInbox'
 import { useAuth } from './state/auth'
 
 /** The editor is the heaviest part of the app: loaded only when somebody writes. */
 const WritePage = lazy(() => import('./pages/WritePage'))
+
+/** The writing page, anew for each day: a photo read on one day's page may lead to the page of the day written on it,
+ * which starts from that day's own page and draft. */
+export function WriteOfDay() {
+  const { date = '' } = useParams()
+  return <WritePage key={date} />
+}
 
 const SECURITY = '/settings/security'
 /** The addresses of before that lead to Security (they redirect there themselves). */
@@ -31,20 +38,6 @@ const TO_SECURITY = [SECURITY, '/konto', '/einstellungen', '/einstellungen/siche
 function SignedIn({ children }: { children: ReactNode }) {
   const { status, me } = useAuth()
   const location = useLocation()
-  const navigate = useNavigate()
-  // Photos shared from another app while nobody was signed in wait in the browser. The way back after the sign-in
-  // carries their address, but a sign-on through a provider comes back without it: once fully in, the app looks itself
-  // and leads to the quick note, which takes them in.
-  const ready = status === 'signedIn' && (!me?.session_stage || me.session_stage === 'full') && !me?.second_factor_setup_required
-  const looked = useRef(false)
-  useEffect(() => {
-    if (!ready || looked.current) return
-    looked.current = true
-    if (location.pathname === '/schnell' && new URLSearchParams(location.search).has('geteilt')) return
-    void waitingShare().then((id) => {
-      if (id) navigate(`/schnell?geteilt=${id}`)
-    })
-  }, [ready, location, navigate])
   if (status === 'loading') return null
   if (status === 'setup') return <Navigate to="/setup" replace />
   if (status === 'signedOut') return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
@@ -96,15 +89,6 @@ export default function App() {
           </SignedIn>
         }
       />
-      {/* The quick note stands alone, without the menus of the app. */}
-      <Route
-        path="schnell"
-        element={
-          <SignedIn>
-            <QuickPage />
-          </SignedIn>
-        }
-      />
       <Route
         element={
           <SignedIn>
@@ -115,6 +99,8 @@ export default function App() {
         <Route index element={<TodayPage />} />
         <Route path="tagebuch" element={<JournalPage />} />
         <Route path="fotos" element={<LibraryPage />} />
+        <Route path="hintergruende" element={<BackgroundsPage />} />
+        <Route path="leituras" element={<ReadingsPage />} />
         <Route path="statistik" element={<StatsPage />} />
         <Route path="rueckblick/:kind" element={<ReviewPage />} />
         <Route path="rueckblick/:kind/:start" element={<ReviewPage />} />
@@ -135,10 +121,12 @@ export default function App() {
           path="tag/:date/schreiben"
           element={
             <Suspense fallback={null}>
-              <WritePage />
+              <WriteOfDay />
             </Suspense>
           }
         />
+        {/* The quick note of before: home. */}
+        <Route path="schnell" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

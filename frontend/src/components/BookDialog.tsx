@@ -35,8 +35,10 @@ export function BookDialog({ volume, name, onClose, onDone, pollMs = BOOK_POLL_M
   const { t, i18n } = useTranslation()
   const [format, setFormat] = useState<BookFormat>('a5')
   const [photos, setPhotos] = useState(true)
-  const [values, setValues] = useState(false)
-  const [notes, setNotes] = useState(false)
+  // Ratings are gone from the devotional journal: never in the book.
+  const values = false
+  /** Notes are not part of the app any more: the book never carries them. */
+  const notes = false
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [days, setDays] = useState<JournalDay[]>([])
@@ -132,11 +134,6 @@ export function BookDialog({ volume, name, onClose, onDone, pollMs = BOOK_POLL_M
               <p className="text-[clamp(0.35rem,0.8vw,0.55rem)] font-bold tracking-wide text-[#8a7867] uppercase">{longDate(sample.date, i18n.language, true)}</p>
               <p className="font-display text-[clamp(0.55rem,1.3vw,0.9rem)] leading-tight font-semibold">{sample.title || t('journal.untitled')}</p>
               <p className="mt-1 font-serif text-[clamp(0.3rem,0.75vw,0.5rem)] leading-snug text-[#6b5a4c]">{sample.excerpt.slice(0, 260)} …</p>
-              {values && sample.first_value && (
-                <p className="mt-1 text-[clamp(0.3rem,0.7vw,0.45rem)] text-[#8a7867]">
-                  {sample.first_value.name} {sample.first_value.value}/10
-                </p>
-              )}
             </div>
           )}
         </div>
@@ -153,8 +150,6 @@ export function BookDialog({ volume, name, onClose, onDone, pollMs = BOOK_POLL_M
           </div>
         </div>
         <Row label={t('book.photos')} on={photos} set={setPhotos} />
-        <Row label={t('book.values')} on={values} set={setValues} />
-        <Row label={t('book.notes')} on={notes} set={setNotes} />
       </div>
       {problem && (
         <p role="alert" className="mt-4 text-sm text-bad">

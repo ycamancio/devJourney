@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     #: Addresses or networks of reverse proxies whose ``X-Forwarded-For`` may be believed, comma separated. Empty:
     #: the header is ignored, so that nobody dodges the sign-in brake with made-up addresses.
     trusted_proxies: str = ""
+    #: The OpenRouter API a person's own key is used with, to read a photographed devotional. Must be https.
+    hermes_url: str = "https://openrouter.ai/api/v1"
+    #: The model that reads the photos, the same for everybody (an OpenRouter model id; it must read images).
+    hermes_model: str = "google/gemini-3.8-flash"
     #: The code the first account must bring. Empty: nexdiary makes one at every start until set up and writes it to
     #: the log, so that whoever reaches a fresh instance first does not become its operator.
     setup_token: str = ""

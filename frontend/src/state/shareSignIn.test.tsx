@@ -10,7 +10,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import '../i18n'
 import { changeLanguage } from '../i18n'
 import { FakeCacheStorage, keepShare } from '../test/fakeCaches'
-import { idle, until } from '../test/wait'
+import { idle } from '../test/wait'
 
 /** What the stand-in of the sign-in says; the provider itself is tested at the end with its real self. */
 const auth: { status: string; me: Record<string, unknown> | null; refresh: () => Promise<void>; setMe: () => void; signOut: () => Promise<void> } = {
@@ -89,9 +89,6 @@ async function show(entry: string): Promise<void> {
 }
 
 const ID = '5ba7e000-0000-4000-8000-0000000000a1'
-const OTHER = '5ba7e000-0000-4000-8000-0000000000a2'
-/** The quick note takes each share in once per page load: a test that lets it take one uses an id of its own. */
-const LATER = '5ba7e000-0000-4000-8000-0000000000a3'
 
 beforeEach(async () => {
   Element.prototype.scrollTo ??= () => undefined
@@ -109,7 +106,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const notes = () => calls.filter((call) => call.method === 'POST' && call.url === '/api/notes')
 
 describe('photos shared while nobody is signed in', () => {
   it('wait in the browser while the sign-in asks, and the way back keeps their address', async () => {
@@ -127,30 +123,6 @@ describe('photos shared while nobody is signed in', () => {
     await show(`/schnell?geteilt=${ID}`)
     expect(address.startsWith('/login?next=')).toBe(true)
     expect(storage.addresses()).toHaveLength(2)
-  })
-
-  it('arrive once fully signed in, through the address the way back carried', async () => {
-    auth.status = 'signedIn'
-    auth.me = ME
-    await keepShare(storage, ID, Date.now(), [new Blob([new Uint8Array(9)], { type: 'image/jpeg' })], { text: 'vom bahnhof' })
-    await show(`/schnell?geteilt=${ID}`)
-    await until(() => notes().length === 1, 'the note')
-    await idle()
-    expect(storage.addresses()).toEqual([])
-    expect(address).toBe('/schnell')
-  })
-
-  it('arrive also after a sign-on that came back without the address: the app leads to the quick note itself', async () => {
-    auth.status = 'signedIn'
-    auth.me = ME
-    await keepShare(storage, OTHER, Date.now() - 60 * 1000, [new Blob([new Uint8Array(9)], { type: 'image/jpeg' })])
-    await keepShare(storage, LATER, Date.now(), [new Blob([new Uint8Array(9)], { type: 'image/jpeg' })], { text: 'vom bahnhof' })
-    await show('/')
-    await until(() => notes().length === 1, 'the note')
-    await idle()
-    expect(address).toBe('/schnell')
-    // The newest share came in; the older one waits for its half hour, or for the sign-out.
-    expect(storage.addresses().every((item) => item.includes(OTHER))).toBe(true)
   })
 
   it('are not looked for while the second factor still has to be set up', async () => {

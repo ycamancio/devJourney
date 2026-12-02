@@ -33,7 +33,7 @@ function serve(profile: Record<string, unknown>): void {
     vi.fn(async (url: string) => {
       if (url === '/api/setup') return json({ needs_setup: false, code_required: false, signed_in: true, version: '0.1.0', min_password: 12 })
       if (url === '/api/auth/me') {
-        return json({ id: 1, name: 'jule', display_name: 'Jule', role: 'user', language: 'de', version: '0.1.0', whats_new_seen: '0.1.0', profile: { timezone: 'Europe/Berlin', timezone_source: 'manual', ...profile } })
+        return json({ id: 1, name: 'jule', display_name: 'Jule', role: 'user', language: 'en', version: '0.1.0', whats_new_seen: '0.1.0', profile: { timezone: 'Europe/Berlin', timezone_source: 'manual', ...profile } })
       }
       return json({})
     }),

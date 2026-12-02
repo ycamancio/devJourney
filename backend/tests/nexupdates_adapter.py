@@ -80,6 +80,6 @@ class Adapter(StandardAdapter):
         with new_client() as browser:
             answer = browser.post("/api/setup", json={
                 "code": SETUP_CODE, "display_name": "Boss", "name": "boss", "email": "boss@example.com",
-                "password": "a long enough password", "language": "de", "update_check": on,
+                "password": "a long enough password", "language": "en", "update_check": on,
             })
         assert answer.status_code == 200, answer.text

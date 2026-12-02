@@ -100,7 +100,7 @@ def nowhere_on_disk(word: bytes) -> None:
 def test_the_book_opens_with_its_pages_and_holds_the_titles_of_the_year() -> None:
     with person("jule") as jule:
         jule.put("/api/me/preferences", json={"timezone": "Europe/Berlin"})
-        jule.put("/api/me/language", json={"language": "de"})
+        jule.put("/api/me/language", json={"language": "en"})
         write(jule, "2026-01-03", "Schnee im Garten", "Wir haben **gebaut**, und *viel* gelacht.\n\n> Ein Satz.")
         write(jule, "2026-03-14", "Am See", "## Mittag\n\n- Brot\n- Käse\n\n1. eins\n2. zwei")
         write(jule, "2026-03-15", "Regen", "Nur Regen.")
@@ -110,33 +110,33 @@ def test_the_book_opens_with_its_pages_and_holds_the_titles_of_the_year() -> Non
     # Title, contents, two chapters (January, March), three days.
     assert len(reader.pages) == done["pages"] == 2 + 2 + 3
     text = text_of(pdf)
-    for title in ("Schnee im Garten", "Am See", "Regen", "Januar", "März", "Inhalt", "Das Tagebuch von jule"):
+    for title in ("Schnee im Garten", "Am See", "Regen", "January", "March", "Contents", "The diary of jule"):
         assert title in text
     assert "Silvester" not in text
 
 
 def test_the_contents_name_the_page_each_month_begins_on() -> None:
     with person("jule") as jule:
-        jule.put("/api/me/language", json={"language": "de"})
+        jule.put("/api/me/language", json={"language": "en"})
         write(jule, "2026-01-03", "Eins")
         write(jule, "2026-02-03", "Zwei")
         _done, pdf = made(jule)
     contents = PdfReader(io.BytesIO(pdf)).pages[1].extract_text()
     words = " ".join(contents.replace(".", " ").split())
-    assert "Januar 3 Februar 5" in words
+    assert "January 3 February 5" in words
 
 
 def test_options_values_and_notes_appear_only_when_asked_for() -> None:
     with person("jule") as jule:
-        jule.put("/api/me/language", json={"language": "de"})
+        jule.put("/api/me/language", json={"language": "en"})
         values = {item["name"]: item["id"] for item in jule.get("/api/values").json()}
-        write(jule, "2026-05-01", "Maifeiertag", "Text.", values={values["Stimmung"]: 8})
+        write(jule, "2026-05-01", "Maifeiertag", "Text.", values={values["Mood"]: 8})
         jule.post("/api/notes", json={"id": str(uuid.uuid4()), "text": "rohe notiz zum mai", "date": "2026-05-01"})
         _done, plain = made(jule)
         _done, full = made(jule, values=True, notes=True, format="a4")
-    assert "Stimmung 8/10" not in text_of(plain) and "rohe notiz zum mai" not in text_of(plain)
-    assert "Stimmung 8/10" in text_of(full) and "rohe notiz zum mai" in text_of(full)
-    assert "Rohnotizen" in text_of(full)
+    assert "Mood 8/10" not in text_of(plain) and "rohe notiz zum mai" not in text_of(plain)
+    assert "Mood 8/10" in text_of(full) and "rohe notiz zum mai" in text_of(full)
+    assert "Raw notes" in text_of(full)
     width = float(PdfReader(io.BytesIO(full)).pages[0].mediabox.width)
     assert round(width) == 595  # A4
 
@@ -462,7 +462,7 @@ EVIL = ('<img src="file:///etc/hosts" width="20" height="20"/>Titel <a href="htt
 
 def test_markup_in_titles_and_notes_stays_text() -> None:
     with person("jule") as jule:
-        jule.put("/api/me/language", json={"language": "de"})
+        jule.put("/api/me/language", json={"language": "en"})
         write(jule, "2026-05-01", EVIL, "Text.")
         jule.post("/api/notes", json={"id": str(uuid.uuid4()), "text": EVIL, "date": "2026-05-01"})
         _done, pdf = made(jule, notes=True)

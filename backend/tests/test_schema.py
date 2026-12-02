@@ -62,9 +62,24 @@ def drop_accounts(connection: sqlite3.Connection) -> None:
             connection.execute(f'ALTER TABLE "{table}" DROP COLUMN {column}')
 
 
+def drop_v20(connection: sqlite3.Connection) -> None:
+    """Takes away what version 20 added: the count of the photos read."""
+    connection.execute("DROP TABLE IF EXISTS photo_readings")
+
+
+def drop_v19(connection: sqlite3.Connection) -> None:
+    """Takes away what version 19 added: the kind and the reference of a devotional entry, and the Hermes access."""
+    drop_v20(connection)
+    connection.execute("DROP TABLE IF EXISTS hermes_access")
+    for column in ("reference_enc", "kind"):
+        if any(row[1] == column for row in connection.execute('PRAGMA table_info("notes")')):
+            connection.execute(f"ALTER TABLE notes DROP COLUMN {column}")
+
+
 def drop_v18(connection: sqlite3.Connection) -> None:
     """Takes away what version 18 added (the attachments of a day, with the triggers of a locked day), and what the
     account module added on top of it."""
+    drop_v19(connection)
     drop_accounts(connection)
     connection.execute("DROP TABLE attachments")
 

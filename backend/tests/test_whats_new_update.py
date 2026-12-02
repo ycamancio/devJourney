@@ -26,7 +26,7 @@ def _number(version: str) -> tuple[int, ...]:
 
 
 #: The newest text up to the running version (0.13.0 now) and the version with a text before it (0.12.0).
-_VERSIONS = sorted((key for key in json.loads((TEXTS / "de.json").read_text(encoding="utf-8"))
+_VERSIONS = sorted((key for key in json.loads((TEXTS / "en.json").read_text(encoding="utf-8"))
                     if _number(key) <= _number(__version__)), key=_number)
 UPDATE, BEFORE = _VERSIONS[-1], _VERSIONS[-2]
 
@@ -51,7 +51,7 @@ def _stored(account: Account) -> str:
 
 def _banner(client: TestClient) -> list[str]:
     """The versions the banner would show (``WhatsNewAfterUpdate`` stands while ``unread`` is not empty)."""
-    answer = client.get("/api/whats-new", params={"language": "de"})
+    answer = client.get("/api/whats-new", params={"language": "en"})
     assert answer.status_code == 200, answer.text
     return [entry["version"] for entry in answer.json()["unread"]]
 
@@ -60,11 +60,11 @@ def _banner(client: TestClient) -> list[str]:
 def test_after_the_update_the_banner_stands_once_and_not_after_reading(put_away: str) -> None:
     account = _read_before("jule")
     with new_client(account) as phone, new_client(account) as laptop:
-        answer = phone.get("/api/whats-new", params={"language": "de"}).json()
+        answer = phone.get("/api/whats-new", params={"language": "en"}).json()
         assert answer["version"] == __version__
         assert [entry["version"] for entry in answer["unread"]] == [UPDATE]
-        german = json.loads((TEXTS / "de.json").read_text(encoding="utf-8"))[UPDATE]
-        assert answer["unread"][0]["lead"] == german["lead"]
+        english = json.loads((TEXTS / "en.json").read_text(encoding="utf-8"))[UPDATE]
+        assert answer["unread"][0]["lead"] == english["lead"]
         # Opening the window reads nothing on the server: the banner is still there after a reload.
         assert _banner(phone) == [UPDATE]
         assert _stored(account) == BEFORE
@@ -77,7 +77,7 @@ def test_after_the_update_the_banner_stands_once_and_not_after_reading(put_away:
         assert _banner(laptop) == []
         assert _banner(phone) == []
         # "About" still has the text of the running version and the earlier ones.
-        about = laptop.get("/api/whats-new", params={"language": "de"}).json()
+        about = laptop.get("/api/whats-new", params={"language": "en"}).json()
         assert about["current"]["version"] == UPDATE and about["earlier"] is True
 
 
@@ -95,15 +95,14 @@ def test_an_account_made_after_the_update_has_no_banner() -> None:
         assert _banner(browser) == []
 
 
-@pytest.mark.parametrize("language", ["de", "en"])
+@pytest.mark.parametrize("language", ["en"])
 def test_the_text_of_0_13_0_names_nextime_nextasks_and_nexfolk(language: str) -> None:
     entry = json.loads((TEXTS / f"{language}.json").read_text(encoding="utf-8"))["0.13.0"]
     first = entry["sections"][0]
     # nexfolk comes out at the same time (0.1.0), so the people from nexfolk are named with the other two.
     for app in ("nextime", "nextasks", "nexfolk"):
         assert app in first["title"] and app in first["body"]
-    assert ("Kalender und Termine" if language == "de" else "calendars and events") in first["body"]
+    assert "calendars and events" in first["body"]
     # Each partner has its own card; "Check now" only while the other app cannot be reached.
-    assert ("Andere nex-Apps“. Klick" if language == "de" else "Other nex apps”. Click") not in first["body"]
-    assert ("Server › Verbindungen › Andere nex-Apps" if language == "de" else "Server › Connections › Other nex apps") \
-        in first["body"]
+    assert "Other nex apps”. Click" not in first["body"]
+    assert "Server › Connections › Other nex apps" in first["body"]

@@ -219,7 +219,7 @@ def test_without_a_bell_nothing_looks_in_the_background(
 
 def _set_up(update_check: bool | None) -> None:
     body: dict[str, object] = {"code": SETUP_CODE, "display_name": "Boss", "name": "boss", "email": "",
-                               "password": "a long enough password", "language": "de"}
+                               "password": "a long enough password", "language": "en"}
     if update_check is not None:
         body["update_check"] = update_check
     with new_client() as browser:
@@ -261,7 +261,7 @@ def test_the_routes_keep_their_names_of_before() -> None:
     named = {(path, method): (op["operationId"], op["summary"])
              for path, methods in paths.items() if path.startswith("/api/about") for method, op in methods.items()}
     assert named == {
-        ("/api/about", "get"): ("about_api_about_get", "About nexdiary"),
+        ("/api/about", "get"): ("about_api_about_get", "About devJourney"),
         ("/api/about/updates", "get"): ("update_state_api_about_updates_get",
                                         "Whether a newer nexdiary is out (asked once a day)"),
         ("/api/about/updates/check", "post"): ("check_now_api_about_updates_check_post",

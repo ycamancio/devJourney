@@ -6,13 +6,16 @@
  * The list is kept whole on the server (sealed like the diary) and replaced as a whole, onto the revision it was read at:
  * a list changed on another device meanwhile is refused, read again, and said so (`templates_changed`), never
  * overwritten unseen. Two examples are offered while there is no template; taking one copies it.
+ *
+ * "How you write": freely (an empty page stays empty, no template is offered) or with a template (the template of the
+ * kind of entry, or the default one, is framed into an empty page). Kept with the templates (`mode`).
  */
 import { LayoutTemplate } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ApiError, templatesApi, type Template, type TemplateIn, type TemplateSection, type TemplateSet } from '../../api/client'
-import { Box, Button, Buttons, Card, Dialog, Field, IconButton, Row, Rows, SelectField } from '../../vendor/nexui'
+import { ApiError, templatesApi, type Template, type TemplateIn, type TemplateSection, type TemplateSet, type WritingMode } from '../../api/client'
+import { Box, Button, Buttons, Card, Dialog, Field, IconButton, Row, Rows, Segment, SelectField } from '../../vendor/nexui'
 import { Outcome, PasswordConfirm, useAction } from './kitParts'
 
 /** At most as the server takes. */
@@ -39,10 +42,10 @@ export function TemplatesCard() {
   /** Saves the whole list onto the revision that was read. A list changed elsewhere meanwhile is read again (and the
    * refusal is shown); everything else is left to the caller's own feedback. */
   const persist = useCallback(
-    async (templates: TemplateIn[], defaultId: string | null): Promise<TemplateSet> => {
+    async (templates: TemplateIn[], defaultId: string | null, mode?: WritingMode): Promise<TemplateSet> => {
       const revision = set?.revision ?? -1
       try {
-        const saved = await templatesApi.save(templates, defaultId, revision)
+        const saved = await templatesApi.save(templates, defaultId, revision, mode)
         setSet(saved)
         return saved
       } catch (error) {
@@ -67,9 +70,24 @@ export function TemplatesCard() {
       await persist([...stored(), { name: t(`settings.templates.${name}.name`), sections }], set.default)
     })
   const changeDefault = (id: string) => run(async () => void (await persist(stored(), id === NONE ? null : id)))
+  const changeMode = (mode: WritingMode) => run(async () => void (await persist(stored(), set.default, mode)))
+  const free = set.mode === 'free'
 
   return (
     <Card id="templates" icon={LayoutTemplate} title={t('settings.templates.title')} subtitle={t('settings.templates.text')}>
+      <div data-testid="writing-mode">
+        <Segment
+          label={t('settings.templates.mode')}
+          value={set.mode}
+          disabled={action.busy}
+          options={[
+            { value: 'template', label: t('settings.templates.modeTemplate'), testId: 'writing-mode-template' },
+            { value: 'free', label: t('settings.templates.modeFree'), testId: 'writing-mode-free' },
+          ]}
+          onChange={(mode) => void changeMode(mode)}
+          hints={[free ? t('settings.templates.modeFreeHint') : t('settings.templates.modeTemplateHint')]}
+        />
+      </div>
       {set.templates.length === 0 ? (
         <>
           <p className="m-0 text-sm text-muted">{t('settings.templates.none')}</p>
